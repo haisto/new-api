@@ -13,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/gin-gonic/gin"
 )
@@ -43,6 +44,7 @@ func PrepareResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, req *d
 	if err := helper.ApplyReasoningModelSuffix(c, info, request); err != nil {
 		return nil, nil, nil, newConvertRequestFailedError(c, info, err)
 	}
+	service.ReplayReasoningForResponses(info, request)
 
 	adaptor := GetAdaptor(info.ApiType)
 	if adaptor == nil {

@@ -65,6 +65,29 @@ func appendRequestPath(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, other
 	}
 }
 
+// AppendReasoningReplayAdminInfo records admin-only reasoning replay cache
+// counters. Reasoning content is never logged.
+func AppendReasoningReplayAdminInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) {
+	if relayInfo == nil || relayInfo.ReasoningReplayAudit == nil || other == nil {
+		return
+	}
+	audit := relayInfo.ReasoningReplayAudit
+	if audit.Replayed == 0 && audit.Missed == 0 && audit.Stored == 0 {
+		return
+	}
+	counts := make(map[string]int, 3)
+	if audit.Replayed > 0 {
+		counts["replayed"] = audit.Replayed
+	}
+	if audit.Missed > 0 {
+		counts["missed"] = audit.Missed
+	}
+	if audit.Stored > 0 {
+		counts["stored"] = audit.Stored
+	}
+	other.SetAdmin("reasoning_replay", counts)
+}
+
 // AppendRelayLogAdminInfo records relay routing and conversion diagnostics in
 // the admin-only scope shared by successful and failed request logs.
 func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, other *model.LogOther) {
@@ -92,6 +115,7 @@ func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 	}
 
 	AppendChannelAffinityAdminInfo(ctx, other)
+	AppendReasoningReplayAdminInfo(relayInfo, other)
 	if events := RequestPolicy(ctx).Events(); len(events) > 0 {
 		other.SetAdmin("request_policy", events)
 	}

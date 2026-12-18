@@ -46,6 +46,7 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 	if err := helper.ApplyReasoningModelSuffix(c, info, request); err != nil {
 		return newConvertRequestFailedError(c, info, err)
 	}
+	service.ReplayReasoningForChat(info, request)
 
 	includeUsage := true
 	// 判断用户是否需要返回使用情况

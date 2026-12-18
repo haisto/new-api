@@ -172,6 +172,7 @@ func ClaudeMessagesRequestToOpenAIChat(ctx context.Context, claudeRequest dto.Cl
 				return nil, err
 			}
 			var toolCalls []dto.ToolCallRequest
+			var reasoningText strings.Builder
 			mediaMessages := make([]dto.MediaContent, 0, len(content))
 
 			for _, mediaMsg := range content {
@@ -179,6 +180,10 @@ func ClaudeMessagesRequestToOpenAIChat(ctx context.Context, claudeRequest dto.Cl
 					toolNames[mediaMsg.Id] = mediaMsg.Name
 				}
 				switch mediaMsg.Type {
+				case "thinking":
+					if mediaMsg.Thinking != nil {
+						reasoningText.WriteString(*mediaMsg.Thinking)
+					}
 				case "text", "input_text":
 					message := dto.MediaContent{
 						Type:         "text",
@@ -227,6 +232,10 @@ func ClaudeMessagesRequestToOpenAIChat(ctx context.Context, claudeRequest dto.Cl
 				}
 			}
 
+			if claudeMessage.Role == "assistant" && reasoningText.Len() > 0 {
+				reasoning := reasoningText.String()
+				openAIMessage.ReasoningContent = &reasoning
+			}
 			if len(toolCalls) > 0 {
 				openAIMessage.SetToolCalls(toolCalls)
 			}

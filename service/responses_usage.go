@@ -19,13 +19,18 @@ type ResponsesUsageAccumulator struct {
 	usage          *dto.Usage
 	outputText     strings.Builder
 	imageCounter   relaycommon.ImageGenerationCallCounter
-	imageCommitted bool
-	started        bool
-	finished       bool
+	imageCommitted  bool
+	started         bool
+	finished        bool
+	reasoningCapture *ResponsesReasoningCapture
 }
 
 func NewResponsesUsageAccumulator(info *relaycommon.RelayInfo) *ResponsesUsageAccumulator {
-	return &ResponsesUsageAccumulator{info: info, usage: &dto.Usage{}}
+	return &ResponsesUsageAccumulator{
+		info:             info,
+		usage:            &dto.Usage{},
+		reasoningCapture: NewResponsesReasoningCapture(info),
+	}
 }
 
 func (a *ResponsesUsageAccumulator) Observe(event *dto.ResponsesStreamResponse) {
@@ -37,6 +42,7 @@ func (a *ResponsesUsageAccumulator) Observe(event *dto.ResponsesStreamResponse) 
 	}
 	a.started = true
 	ObserveResponsesOutcome(a.info, event)
+	a.reasoningCapture.ObserveEvent(event)
 	switch event.Type {
 	case "response.completed", "response.done", "response.failed", "response.incomplete", "response.cancelled", "response.canceled":
 		if event.Response != nil {
@@ -84,6 +90,7 @@ func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
 		return a.usage
 	}
 	a.finished = true
+	a.reasoningCapture.Finish()
 	// A final image item can already have reached the client before the stream
 	// disconnects. Explicit failed/incomplete terminals reset and commit zero in
 	// Observe; otherwise retain completed tool usage even without a terminal.

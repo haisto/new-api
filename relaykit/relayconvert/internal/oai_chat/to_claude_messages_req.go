@@ -148,8 +148,10 @@ func OpenAIChatRequestToClaudeMessages(c context.Context, info convmeta.Meta, te
 			message.Role = "user"
 		}
 		fmtMessage := dto.Message{
-			Role:    message.Role,
-			Content: message.Content,
+			Role:             message.Role,
+			Content:          message.Content,
+			ReasoningContent: message.ReasoningContent,
+			Reasoning:        message.Reasoning,
 		}
 		if message.Role == "tool" {
 			fmtMessage.ToolCallId = message.ToolCallId
@@ -248,9 +250,34 @@ func OpenAIChatRequestToClaudeMessages(c context.Context, info convmeta.Meta, te
 			if text == "" {
 				text = "..."
 			}
-			claudeMessage.Content = text
+			if message.Role == "assistant" {
+				if reasoning := message.GetReasoningContent(); reasoning != "" {
+					claudeMessage.Content = []dto.ClaudeMediaMessage{
+						{
+							Type:     "thinking",
+							Thinking: kitutil.GetPointer(reasoning),
+						},
+						{
+							Type: "text",
+							Text: kitutil.GetPointer(text),
+						},
+					}
+				} else {
+					claudeMessage.Content = text
+				}
+			} else {
+				claudeMessage.Content = text
+			}
 		} else {
 			claudeMediaMessages := make([]dto.ClaudeMediaMessage, 0)
+			if message.Role == "assistant" {
+				if reasoning := message.GetReasoningContent(); reasoning != "" {
+					claudeMediaMessages = append(claudeMediaMessages, dto.ClaudeMediaMessage{
+						Type:     "thinking",
+						Thinking: kitutil.GetPointer(reasoning),
+					})
+				}
+			}
 			for _, mediaMessage := range message.ParseContent() {
 				switch mediaMessage.Type {
 				case "text":

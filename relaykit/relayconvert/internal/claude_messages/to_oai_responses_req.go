@@ -148,6 +148,23 @@ func claudeMessagesToResponsesInput(messages []dto.ClaudeMessage) (json.RawMessa
 		if err != nil {
 			return nil, fmt.Errorf("messages[%d].content: %w", messageIndex, err)
 		}
+		if role == "assistant" {
+			var reasoning strings.Builder
+			for blockIndex := range blocks {
+				block := &blocks[blockIndex]
+				if block.Type == "thinking" && block.Thinking != nil {
+					reasoning.WriteString(*block.Thinking)
+				}
+			}
+			if reasoning.Len() > 0 {
+				input = append(input, map[string]any{
+					"type": "reasoning",
+					"content": []map[string]any{
+						{"type": "reasoning_text", "text": reasoning.String()},
+					},
+				})
+			}
+		}
 		contentParts := make([]map[string]any, 0, len(blocks))
 		flushContent := func() {
 			if len(contentParts) == 0 {

@@ -76,6 +76,25 @@ func convertChatResponseFormatToResponsesText(reqFormat *dto.ResponseFormat) jso
 	return textRaw
 }
 
+func appendAssistantReasoningInputItem(inputItems []map[string]any, msg dto.Message, role string) []map[string]any {
+	if role != "assistant" {
+		return inputItems
+	}
+	reasoning := msg.GetReasoningContent()
+	if reasoning == "" {
+		return inputItems
+	}
+	return append(inputItems, map[string]any{
+		"type": "reasoning",
+		"content": []map[string]any{
+			{
+				"type": "reasoning_text",
+				"text": reasoning,
+			},
+		},
+	})
+}
+
 func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.GeneralOpenAIRequest) (*dto.OpenAIResponsesRequest, error) {
 	if req == nil {
 		return nil, errors.New("request is nil")
@@ -161,6 +180,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 
 		if msg.Content == nil {
 			item["content"] = ""
+			inputItems = appendAssistantReasoningInputItem(inputItems, msg, role)
 			inputItems = append(inputItems, item)
 
 			if role == "assistant" {
@@ -188,6 +208,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 
 		if msg.IsStringContent() {
 			item["content"] = msg.StringContent()
+			inputItems = appendAssistantReasoningInputItem(inputItems, msg, role)
 			inputItems = append(inputItems, item)
 
 			if role == "assistant" {
@@ -253,6 +274,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 			}
 		}
 		item["content"] = contentParts
+		inputItems = appendAssistantReasoningInputItem(inputItems, msg, role)
 		inputItems = append(inputItems, item)
 
 		if role == "assistant" {

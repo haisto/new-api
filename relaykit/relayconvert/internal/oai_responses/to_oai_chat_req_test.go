@@ -13,6 +13,55 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+func TestResponsesRequestToChatCompletionsRequestMapsReasoningItem(t *testing.T) {
+	got, err := ResponsesRequestToChatCompletionsRequest(context.Background(), &dto.OpenAIResponsesRequest{
+		Model: "deepseek-v4",
+		Input: mustRawMessage(t, []map[string]any{
+			{"role": "user", "content": "hi"},
+			{
+				"type": "reasoning",
+				"content": []map[string]any{
+					{"type": "reasoning_text", "text": "think"},
+				},
+			},
+			{
+				"type":    "message",
+				"role":    "assistant",
+				"content": []map[string]any{{"type": "output_text", "text": "calling"}},
+			},
+			{"type": "function_call", "call_id": "call_1", "name": "lookup", "arguments": "{}"},
+			{"type": "function_call_output", "call_id": "call_1", "output": "ok"},
+		}),
+	})
+	require.NoError(t, err)
+
+	require.Len(t, got.Messages, 3)
+	assert.Equal(t, "user", got.Messages[0].Role)
+	assert.Equal(t, "assistant", got.Messages[1].Role)
+	assert.Equal(t, "think", got.Messages[1].GetReasoningContent())
+	assert.Equal(t, "calling", got.Messages[1].StringContent())
+	toolCalls := got.Messages[1].ParseToolCalls()
+	require.Len(t, toolCalls, 1)
+	assert.Equal(t, "call_1", toolCalls[0].ID)
+	assert.Equal(t, "tool", got.Messages[2].Role)
+
+	summaryGot, err := ResponsesRequestToChatCompletionsRequest(context.Background(), &dto.OpenAIResponsesRequest{
+		Model: "deepseek-v4",
+		Input: mustRawMessage(t, []map[string]any{
+			{"role": "user", "content": "hi"},
+			{
+				"type":    "reasoning",
+				"summary": []map[string]any{{"type": "summary_text", "text": "summary think"}},
+			},
+			{"type": "function_call", "call_id": "call_2", "name": "lookup", "arguments": "{}"},
+		}),
+	})
+	require.NoError(t, err)
+	require.Len(t, summaryGot.Messages, 2)
+	assert.Equal(t, "assistant", summaryGot.Messages[1].Role)
+	assert.Equal(t, "summary think", summaryGot.Messages[1].GetReasoningContent())
+}
+
 func TestResponsesRequestToChatCompletionsRequestInstructionsAndScalarInput(t *testing.T) {
 	stream := true
 	temperature := 0.0

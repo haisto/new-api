@@ -90,18 +90,36 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 	if err != nil {
 		return nil, err
 	}
+	pendingReasoning := ""
 	for _, item := range inputItems {
 		itemType := strings.TrimSpace(kitutil.Interface2String(item["type"]))
 		switch itemType {
+		case ResponsesInputTypeReasoning:
+			if text := responsesReasoningItemToText(item); text != "" {
+				if pendingReasoning == "" {
+					pendingReasoning = text
+				} else {
+					pendingReasoning += "\n" + text
+				}
+			}
+			continue
 		case ResponsesInputTypeFunctionCall:
 			claudeRequest.Messages = appendClaudeToolUse(claudeRequest.Messages, responsesFunctionCallItemToClaudeToolUse(item, "arguments"))
+			claudeRequest.Messages = appendPendingClaudeReasoning(claudeRequest.Messages, pendingReasoning)
+			pendingReasoning = ""
 		case ResponsesInputTypeCustomToolCall:
 			claudeRequest.Messages = appendClaudeToolUse(claudeRequest.Messages, responsesFunctionCallItemToClaudeToolUse(item, "input"))
+			claudeRequest.Messages = appendPendingClaudeReasoning(claudeRequest.Messages, pendingReasoning)
+			pendingReasoning = ""
 		case ResponsesInputTypeFunctionCallOutput, ResponsesInputTypeCustomToolOutput:
+			pendingReasoning = ""
 			claudeRequest.Messages = appendClaudeToolResult(claudeRequest.Messages, responsesFunctionOutputItemToClaudeToolResult(item))
 		default:
 			sourceRole := strings.TrimSpace(kitutil.Interface2String(item["role"]))
 			role := responsesClaudeRole(sourceRole)
+			if role != "assistant" {
+				pendingReasoning = ""
+			}
 			parts, err := responsesInputContentToClaudeMediaMessages(c, item["content"])
 			if err != nil {
 				return nil, err
@@ -129,6 +147,10 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 				Role:    role,
 				Content: parts,
 			})
+			if role == "assistant" {
+				claudeRequest.Messages = appendPendingClaudeReasoning(claudeRequest.Messages, pendingReasoning)
+				pendingReasoning = ""
+			}
 		}
 	}
 
@@ -225,6 +247,28 @@ func responsesToolOutputValue(value any) any {
 		return ""
 	}
 	return value
+}
+
+func appendPendingClaudeReasoning(messages []dto.ClaudeMessage, reasoning string) []dto.ClaudeMessage {
+	if reasoning == "" || len(messages) == 0 {
+		return messages
+	}
+	idx := len(messages) - 1
+	if messages[idx].Role != "assistant" {
+		return messages
+	}
+	parts := claudeMessageContentParts(messages[idx].Content)
+	for i := range parts {
+		if parts[i].Type == "thinking" && parts[i].Thinking != nil && *parts[i].Thinking != "" {
+			return messages
+		}
+	}
+	thinking := dto.ClaudeMediaMessage{
+		Type:     "thinking",
+		Thinking: kitutil.GetPointer(reasoning),
+	}
+	messages[idx].Content = append([]dto.ClaudeMediaMessage{thinking}, parts...)
+	return messages
 }
 
 func appendClaudeToolUse(messages []dto.ClaudeMessage, toolUse dto.ClaudeMediaMessage) []dto.ClaudeMessage {
