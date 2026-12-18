@@ -397,14 +397,18 @@ func completeClaudeStreamUsage(c *gin.Context, info *relaycommon.RelayInfo, clau
 func ClaudeStreamHandler(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (*dto.Usage, *types.NewAPIError) {
 	stream := NewStream(c, info)
 	var err *types.NewAPIError
+	reasoningCapture := service.NewClaudeReasoningCapture(info)
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
+		reasoningCapture.ObserveRawEvent(data)
 		err = stream.HandleData(c, info, data)
 		if err != nil {
 			sr.Stop(err)
 		}
 	})
 	info.StreamStatus.RequireTerminal()
-	return stream.Finish(c, info, err)
+	usage, finishErr := stream.Finish(c, info, err)
+	reasoningCapture.Finish()
+	return usage, finishErr
 }
 
 func HandleClaudeResponseData(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo, httpResp *http.Response, data []byte) *types.NewAPIError {
@@ -417,6 +421,7 @@ func HandleClaudeResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		return types.WithClaudeError(*claudeError, http.StatusInternalServerError)
 	}
 	info.ObserveResponseModel(claudeResponse.Model)
+	service.RememberReasoningFromClaudeResponse(info, &claudeResponse)
 	maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason)
 	if claudeInfo.Usage == nil {
 		claudeInfo.Usage = &dto.Usage{}

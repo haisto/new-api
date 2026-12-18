@@ -81,6 +81,14 @@ type TokenCountMeta struct {
 	estimatePromptTokens int
 }
 
+// ReasoningReplayAudit records admin-only counters for the reasoning replay
+// cache on one request. It never contains reasoning content.
+type ReasoningReplayAudit struct {
+	Replayed int `json:"replayed,omitempty"`
+	Missed   int `json:"missed,omitempty"`
+	Stored   int `json:"stored,omitempty"`
+}
+
 type RelayInfo struct {
 	TokenId           int
 	TokenKey          string
@@ -176,6 +184,7 @@ type RelayInfo struct {
 	// requestPluginIngressRecord counts the ingress entries of
 	// RequestPluginRecord, which every attempt keeps.
 	requestPluginIngressRecord int
+	ReasoningReplayAudit       *ReasoningReplayAudit
 
 	PriceData hosttypes.PriceData
 

@@ -92,11 +92,23 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 	if err != nil {
 		return nil, err
 	}
+	pendingReasoning := ""
 	for _, item := range inputItems {
 		itemType := strings.TrimSpace(kitutil.Interface2String(item["type"]))
 		switch itemType {
+		case ResponsesInputTypeReasoning:
+			if text := responsesReasoningItemToText(item); text != "" {
+				if pendingReasoning == "" {
+					pendingReasoning = text
+				} else {
+					pendingReasoning += "\n" + text
+				}
+			}
+			continue
 		case ResponsesInputTypeFunctionCall:
 			claudeRequest.Messages = appendClaudeToolUse(claudeRequest.Messages, responsesFunctionCallItemToClaudeToolUse(item))
+			claudeRequest.Messages = appendPendingClaudeReasoning(claudeRequest.Messages, pendingReasoning)
+			pendingReasoning = ""
 		case ResponsesInputTypeCustomToolCall:
 			name := responsesCallName(item)
 			if name == "" {
@@ -110,7 +122,10 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 				Name:  name,
 				Input: map[string]any{convmeta.CustomToolInputArgument: responsesArgumentsString(item["input"])},
 			})
+			claudeRequest.Messages = appendPendingClaudeReasoning(claudeRequest.Messages, pendingReasoning)
+			pendingReasoning = ""
 		case ResponsesInputTypeFunctionCallOutput, ResponsesInputTypeCustomToolOutput:
+			pendingReasoning = ""
 			claudeRequest.Messages = appendClaudeToolResult(claudeRequest.Messages, dto.ClaudeMediaMessage{
 				Type:      "tool_result",
 				ToolUseId: CallID(item),
@@ -125,6 +140,9 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 			}
 			if sourceRole == "" && len(parts) == 0 {
 				continue
+			}
+			if role != "assistant" {
+				pendingReasoning = ""
 			}
 			if role == "system" {
 				for _, part := range parts {
@@ -146,6 +164,10 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 				Role:    role,
 				Content: parts,
 			})
+			if role == "assistant" {
+				claudeRequest.Messages = appendPendingClaudeReasoning(claudeRequest.Messages, pendingReasoning)
+				pendingReasoning = ""
+			}
 		}
 	}
 	claudeRequest.Messages = omitTrailingAssistantText(c, claudeRequest.Messages,
@@ -166,6 +188,28 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 		return nil, sharedclaude.ErrMissingMaxTokens
 	}
 	return claudeRequest, nil
+}
+
+func appendPendingClaudeReasoning(messages []dto.ClaudeMessage, reasoning string) []dto.ClaudeMessage {
+	if reasoning == "" || len(messages) == 0 {
+		return messages
+	}
+	idx := len(messages) - 1
+	if messages[idx].Role != "assistant" {
+		return messages
+	}
+	parts := claudeMessageContentParts(messages[idx].Content)
+	for i := range parts {
+		if parts[i].Type == "thinking" && parts[i].Thinking != nil && *parts[i].Thinking != "" {
+			return messages
+		}
+	}
+	thinking := dto.ClaudeMediaMessage{
+		Type:     "thinking",
+		Thinking: kitutil.GetPointer(reasoning),
+	}
+	messages[idx].Content = append([]dto.ClaudeMediaMessage{thinking}, parts...)
+	return messages
 }
 
 func responsesFunctionDeclarationsToClaudeTools(functions []dto.FunctionRequest) []any {
@@ -235,126 +279,4 @@ func responsesFunctionCallItemToClaudeToolUse(item map[string]any) dto.ClaudeMed
 		Type:  "tool_use",
 		Id:    CallID(item),
 		Name:  responsesCallName(item),
-		Input: ObjectValue(item["arguments"], "arguments"),
-	}
-}
-
-// responsesToolOutputToClaude maps a function_call_output payload onto Claude
-// tool_result content. A Responses content-part array becomes the text, image,
-// and document blocks tool_result accepts; stringifying it instead would hand
-// base64 media to the upstream text tokenizer. An array holding any other part
-// type, or media that cannot be resolved, keeps the stringified form, and other
-// payload shapes pass through unchanged.
-func responsesToolOutputToClaude(c context.Context, value any) any {
-	rawParts, ok := value.([]any)
-	if !ok || len(rawParts) == 0 {
-		if value == nil {
-			return ""
-		}
-		return value
-	}
-	labels := make([]string, 0, len(rawParts))
-	for _, rawPart := range rawParts {
-		part, isMap := rawPart.(map[string]any)
-		if !isMap {
-			return responseToolOutputToChatContent(value)
-		}
-		switch partType := strings.TrimSpace(kitutil.Interface2String(part["type"])); partType {
-		case "input_text", "output_text", "text":
-		case "input_image", "input_file", "input_audio", "input_video":
-			if label := "[" + strings.TrimPrefix(partType, "input_") + "]"; !slices.Contains(labels, label) {
-				labels = append(labels, label)
-			}
-		default:
-			return responseToolOutputToChatContent(value)
-		}
-	}
-	blocks, err := responsesInputContentToClaudeMediaMessages(c, rawParts)
-	if err != nil {
-		return responseToolOutputToChatContent(value)
-	}
-	if len(blocks) == 0 {
-		// Every media part was omitted with a diagnostic; name what was there
-		// instead of sending the payload as text.
-		return strings.Join(labels, " ")
-	}
-	return blocks
-}
-
-func appendClaudeToolUse(messages []dto.ClaudeMessage, toolUse dto.ClaudeMediaMessage) []dto.ClaudeMessage {
-	if len(messages) > 0 && messages[len(messages)-1].Role == "assistant" {
-		last := messages[len(messages)-1]
-		parts := claudeMessageContentParts(last.Content)
-		parts = append(parts, toolUse)
-		last.Content = parts
-		messages[len(messages)-1] = last
-		return messages
-	}
-	return append(messages, dto.ClaudeMessage{
-		Role:    "assistant",
-		Content: []dto.ClaudeMediaMessage{toolUse},
-	})
-}
-
-func appendClaudeToolResult(messages []dto.ClaudeMessage, toolResult dto.ClaudeMediaMessage) []dto.ClaudeMessage {
-	if len(messages) > 0 && messages[len(messages)-1].Role == "user" {
-		last := messages[len(messages)-1]
-		parts := claudeMessageContentParts(last.Content)
-		parts = append(parts, toolResult)
-		last.Content = parts
-		messages[len(messages)-1] = last
-		return messages
-	}
-	return append(messages, dto.ClaudeMessage{
-		Role:    "user",
-		Content: []dto.ClaudeMediaMessage{toolResult},
-	})
-}
-
-func claudeMessageContentParts(content any) []dto.ClaudeMediaMessage {
-	switch typed := content.(type) {
-	case []dto.ClaudeMediaMessage:
-		return typed
-	case string:
-		if typed == "" {
-			return nil
-		}
-		return []dto.ClaudeMediaMessage{
-			{
-				Type: "text",
-				Text: kitutil.GetPointer(typed),
-			},
-		}
-	default:
-		parts, _ := kitutil.Any2Type[[]dto.ClaudeMediaMessage](content)
-		return parts
-	}
-}
-
-func responsesClaudeRole(role string) string {
-	switch role {
-	case "assistant":
-		return "assistant"
-	case "system", "developer":
-		return "system"
-	default:
-		return "user"
-	}
-}
-
-func ensureClaudeMessagesStartWithUser(messages []dto.ClaudeMessage) []dto.ClaudeMessage {
-	if len(messages) > 0 && messages[0].Role == "user" {
-		return messages
-	}
-	return append([]dto.ClaudeMessage{
-		{
-			Role: "user",
-			Content: []dto.ClaudeMediaMessage{
-				{
-					Type: "text",
-					Text: kitutil.GetPointer("..."),
-				},
-			},
-		},
-	}, messages...)
-}
+... (+123 lines) [see remaining: rtk proxy git show :2:relaykit/relayconvert/internal/oai_responses/to_claude_messages_req.go | tail -n +238]

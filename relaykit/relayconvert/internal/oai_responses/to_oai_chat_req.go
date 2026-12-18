@@ -22,6 +22,7 @@ const (
 	responsesInputTypeFunctionCallOutput = "function_call_output"
 	responsesInputTypeCustomToolCall     = "custom_tool_call"
 	responsesInputTypeCustomToolOutput   = "custom_tool_call_output"
+	responsesInputTypeReasoning          = "reasoning"
 )
 
 const (
@@ -29,6 +30,7 @@ const (
 	ResponsesInputTypeFunctionCallOutput = responsesInputTypeFunctionCallOutput
 	ResponsesInputTypeCustomToolCall     = responsesInputTypeCustomToolCall
 	ResponsesInputTypeCustomToolOutput   = responsesInputTypeCustomToolOutput
+	ResponsesInputTypeReasoning          = responsesInputTypeReasoning
 )
 
 func ResponsesRequestToChatCompletionsRequest(ctx context.Context, req *dto.OpenAIResponsesRequest) (*dto.GeneralOpenAIRequest, error) {
@@ -176,17 +178,42 @@ func responsesRequestMessagesToChat(ctx context.Context, req *dto.OpenAIResponse
 		// batch to stay contiguous, so media hoisted out of tool output items is
 		// held back and emitted as a single user message once the batch ends.
 		var pendingMedia []any
+		var pendingReasoning string
 		for _, item := range items {
 			itemType := strings.TrimSpace(kitutil.Interface2String(item["type"]))
+			role := strings.TrimSpace(kitutil.Interface2String(item["role"]))
+			if itemType == responsesInputTypeReasoning {
+				if text := responsesReasoningItemToText(item); text != "" {
+					if pendingReasoning == "" {
+						pendingReasoning = text
+					} else {
+						pendingReasoning += "\n" + text
+					}
+				}
+				continue
+			}
 			if len(pendingMedia) > 0 && itemType != responsesInputTypeFunctionCallOutput && itemType != responsesInputTypeCustomToolOutput {
 				messages = append(messages, dto.Message{Role: "user", Content: pendingMedia})
 				pendingMedia = nil
+			}
+			isAssistantItem := itemType == responsesInputTypeFunctionCall ||
+				itemType == responsesInputTypeCustomToolCall ||
+				((itemType == "message" || itemType == "") && role == "assistant")
+			if !isAssistantItem {
+				pendingReasoning = ""
 			}
 			nextMessages, media, err := responsesInputItemToChatMessages(ctx, item, messages)
 			if err != nil {
 				return nil, err
 			}
 			messages = nextMessages
+			if pendingReasoning != "" {
+				if isAssistantItem && len(messages) > 0 && messages[len(messages)-1].Role == "assistant" {
+					reasoning := pendingReasoning
+					messages[len(messages)-1].ReasoningContent = &reasoning
+				}
+				pendingReasoning = ""
+			}
 			pendingMedia = append(pendingMedia, media...)
 		}
 		if len(pendingMedia) > 0 {
@@ -196,6 +223,43 @@ func responsesRequestMessagesToChat(ctx context.Context, req *dto.OpenAIResponse
 	default:
 		return nil, fmt.Errorf("unsupported responses input type %q", kitutil.GetJsonType(req.Input))
 	}
+}
+
+func responsesReasoningItemToText(item map[string]any) string {
+	var contentText strings.Builder
+	switch content := item["content"].(type) {
+	case string:
+		contentText.WriteString(content)
+	case []any:
+		for _, rawPart := range content {
+			part, ok := rawPart.(map[string]any)
+			if !ok {
+				continue
+			}
+			if partType, _ := part["type"].(string); partType != "reasoning_text" {
+				continue
+			}
+			if text, _ := part["text"].(string); text != "" {
+				contentText.WriteString(text)
+			}
+		}
+	}
+	if contentText.Len() > 0 {
+		return contentText.String()
+	}
+	var summaryText strings.Builder
+	if summary, ok := item["summary"].([]any); ok {
+		for _, rawPart := range summary {
+			part, ok := rawPart.(map[string]any)
+			if !ok {
+				continue
+			}
+			if text, _ := part["text"].(string); text != "" {
+				summaryText.WriteString(text)
+			}
+		}
+	}
+	return summaryText.String()
 }
 
 // responsesInputItemToChatMessages appends the Chat messages for one Responses input item.
@@ -220,6 +284,8 @@ func responsesInputItemToChatMessages(ctx context.Context, item map[string]any, 
 		callID := strings.TrimSpace(kitutil.Interface2String(item["call_id"]))
 		content, media := responsesToolOutputToChat(ctx, item["output"])
 		return append(messages, dto.Message{Role: "tool", ToolCallId: callID, Content: content}), media, nil
+	case responsesInputTypeReasoning:
+		return messages, nil, nil
 	}
 
 	role := strings.TrimSpace(kitutil.Interface2String(item["role"]))

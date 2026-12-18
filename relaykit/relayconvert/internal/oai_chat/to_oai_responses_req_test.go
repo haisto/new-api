@@ -13,6 +13,55 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestChatCompletionsRequestToResponsesRequestEmitsAssistantReasoning(t *testing.T) {
+	reasoning := "thinking before tools"
+	tests := []struct {
+		name    string
+		content any
+	}{
+		{name: "nil content", content: nil},
+		{name: "string content", content: "calling"},
+		{name: "parts content", content: []any{map[string]any{"type": "text", "text": "calling"}}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			toolCallsRaw, err := kitutil.Marshal([]map[string]any{
+				{
+					"id":   "call_1",
+					"type": "function",
+					"function": map[string]any{
+						"name":      "lookup",
+						"arguments": "{}",
+					},
+				},
+			})
+			require.NoError(t, err)
+			got, err := ChatCompletionsRequestToResponsesRequest(context.Background(), &dto.GeneralOpenAIRequest{
+				Model: "deepseek-v4",
+				Messages: []dto.Message{
+					{Role: "user", Content: "hi"},
+					{
+						Role:             "assistant",
+						Content:          tt.content,
+						ReasoningContent: &reasoning,
+						ToolCalls:        toolCallsRaw,
+					},
+					{Role: "tool", ToolCallId: "call_1", Content: "result"},
+				},
+			})
+			require.NoError(t, err)
+
+			assert.Equal(t, "reasoning", gjson.GetBytes(got.Input, "1.type").String())
+			assert.Equal(t, "reasoning_text", gjson.GetBytes(got.Input, "1.content.0.type").String())
+			assert.Equal(t, reasoning, gjson.GetBytes(got.Input, "1.content.0.text").String())
+			assert.Equal(t, "assistant", gjson.GetBytes(got.Input, "2.role").String())
+			assert.Equal(t, "function_call", gjson.GetBytes(got.Input, "3.type").String())
+			assert.Equal(t, "function_call_output", gjson.GetBytes(got.Input, "4.type").String())
+		})
+	}
+}
+
 func TestChatCompletionsRequestToResponsesRequestInstructionsAndTools(t *testing.T) {
 	req := &dto.GeneralOpenAIRequest{
 		Model: "gpt-test",

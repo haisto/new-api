@@ -42,6 +42,7 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 	if err := helper.ApplyReasoningModelSuffix(c, info, request); err != nil {
 		return newConvertRequestFailedError(c, info, err)
 	}
+	service.ReplayReasoningForClaude(info, request)
 
 	adaptor := GetAdaptor(info.ApiType)
 	if adaptor == nil {

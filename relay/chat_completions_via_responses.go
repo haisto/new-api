@@ -115,6 +115,7 @@ func textRequestViaResponses(c *gin.Context, info *relaycommon.RelayInfo, adapto
 	if !ok {
 		return nil, types.NewError(fmt.Errorf("expected OpenAI responses request, got %T", result.Value), types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 	}
+	service.ReplayReasoningForResponses(info, responsesReq)
 	return relayResponsesRequest(c, info, adaptor, responsesReq, outboundApplied)
 }
 
