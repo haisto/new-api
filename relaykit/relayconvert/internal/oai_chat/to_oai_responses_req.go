@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/internal/convdiag"
 	relaymedia "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/media"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
@@ -81,8 +82,8 @@ func convertChatResponseFormatToResponsesText(reqFormat *dto.ResponseFormat) jso
 	return textRaw
 }
 
-func appendAssistantReasoningInputItem(inputItems []map[string]any, msg dto.Message, role string) []map[string]any {
-	if role != "assistant" {
+func appendAssistantReasoningInputItem(inputItems []map[string]any, msg dto.Message, role string, allow bool) []map[string]any {
+	if !allow || role != "assistant" {
 		return inputItems
 	}
 	reasoning := msg.GetReasoningContent()
@@ -101,6 +102,10 @@ func appendAssistantReasoningInputItem(inputItems []map[string]any, msg dto.Mess
 }
 
 func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.GeneralOpenAIRequest) (*dto.OpenAIResponsesRequest, error) {
+	return ChatCompletionsRequestToResponsesRequestWithMeta(ctx, nil, req)
+}
+
+func ChatCompletionsRequestToResponsesRequestWithMeta(ctx context.Context, info convmeta.Meta, req *dto.GeneralOpenAIRequest) (*dto.OpenAIResponsesRequest, error) {
 	if req == nil {
 		return nil, errors.New("request is nil")
 	}
@@ -112,6 +117,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 	}
 
 	var instructionsParts []string
+	allowSyntheticReasoning := convmeta.AllowsSyntheticResponsesReasoning(info)
 	inputItems := make([]map[string]any, 0, len(req.Messages))
 	customCallIDs := make(map[string]struct{})
 
@@ -249,7 +255,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 			}
 			item["content"] = contentParts
 		}
-		inputItems = appendAssistantReasoningInputItem(inputItems, msg, role)
+		inputItems = appendAssistantReasoningInputItem(inputItems, msg, role, allowSyntheticReasoning)
 		inputItems = append(inputItems, item)
 
 		if role == "assistant" {
@@ -323,4 +329,173 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 					var custom map[string]any
 					if err := kitutil.Unmarshal(tool.Custom, &custom); err == nil && len(custom) > 0 {
 						m := make(map[string]any, len(custom)+1)
-... (+170 lines) [see remaining: rtk proxy git show :2:relaykit/relayconvert/internal/oai_chat/to_oai_responses_req.go | tail -n +306]
+						for key, value := range custom {
+							if key == "format" {
+								if formatMap, ok := value.(map[string]any); ok && strings.TrimSpace(kitutil.Interface2String(formatMap["type"])) == "grammar" {
+									if grammarMap, ok := formatMap["grammar"].(map[string]any); ok {
+										flattened := make(map[string]any, len(grammarMap)+1)
+										maps.Copy(flattened, grammarMap)
+										flattened["type"] = "grammar"
+										m[key] = flattened
+										continue
+									}
+								}
+							}
+							m[key] = value
+						}
+						m["type"] = dto.CustomType
+						tools = append(tools, m)
+						continue
+					}
+				}
+				var m map[string]any
+				if b, err := kitutil.Marshal(tool); err == nil {
+					_ = kitutil.Unmarshal(b, &m)
+				}
+				if len(m) == 0 {
+					m = map[string]any{"type": tool.Type}
+				}
+				tools = append(tools, m)
+			default:
+				// Best-effort: keep original tool shape for unknown types.
+				var m map[string]any
+				if b, err := kitutil.Marshal(tool); err == nil {
+					_ = kitutil.Unmarshal(b, &m)
+				}
+				if len(m) == 0 {
+					m = map[string]any{"type": tool.Type}
+				}
+				tools = append(tools, m)
+			}
+		}
+		toolsRaw, _ = kitutil.Marshal(tools)
+	}
+
+	var toolChoiceRaw json.RawMessage
+	if req.ToolChoice != nil {
+		switch v := req.ToolChoice.(type) {
+		case string:
+			toolChoiceRaw, _ = kitutil.Marshal(v)
+		default:
+			var m map[string]any
+			if b, err := kitutil.Marshal(v); err == nil {
+				_ = kitutil.Unmarshal(b, &m)
+			}
+			if m == nil {
+				toolChoiceRaw, _ = kitutil.Marshal(v)
+			} else if t, _ := m["type"].(string); t == "function" {
+				// Chat: {"type":"function","function":{"name":"..."}}
+				// Responses: {"type":"function","name":"..."}
+				if name, ok := m["name"].(string); ok && name != "" {
+					toolChoiceRaw, _ = kitutil.Marshal(map[string]any{
+						"type": "function",
+						"name": name,
+					})
+				} else if fn, ok := m["function"].(map[string]any); ok {
+					if name, ok := fn["name"].(string); ok && name != "" {
+						toolChoiceRaw, _ = kitutil.Marshal(map[string]any{
+							"type": "function",
+							"name": name,
+						})
+					} else {
+						toolChoiceRaw, _ = kitutil.Marshal(v)
+					}
+				} else {
+					toolChoiceRaw, _ = kitutil.Marshal(v)
+				}
+			} else if t, _ := m["type"].(string); t == dto.CustomType {
+				if name, ok := m["name"].(string); ok && name != "" {
+					toolChoiceRaw, _ = kitutil.Marshal(map[string]any{
+						"type": dto.CustomType,
+						"name": name,
+					})
+				} else if custom, ok := m["custom"].(map[string]any); ok {
+					if name, ok := custom["name"].(string); ok && name != "" {
+						toolChoiceRaw, _ = kitutil.Marshal(map[string]any{
+							"type": dto.CustomType,
+							"name": name,
+						})
+					} else {
+						toolChoiceRaw, _ = kitutil.Marshal(v)
+					}
+				} else {
+					toolChoiceRaw, _ = kitutil.Marshal(v)
+				}
+			} else {
+				toolChoiceRaw, _ = kitutil.Marshal(v)
+			}
+		}
+	}
+
+	var parallelToolCallsRaw json.RawMessage
+	if req.ParallelTooCalls != nil {
+		parallelToolCallsRaw, _ = kitutil.Marshal(*req.ParallelTooCalls)
+	}
+
+	textRaw := convertChatResponseFormatToResponsesText(req.ResponseFormat)
+
+	maxOutputTokens := lo.FromPtrOr(req.MaxTokens, uint(0))
+	if req.MaxCompletionTokens != nil {
+		maxOutputTokens = *req.MaxCompletionTokens
+	}
+	// OpenAI Responses API rejects max_output_tokens < 16 when explicitly provided.
+	//if maxOutputTokens > 0 && maxOutputTokens < 16 {
+	//	maxOutputTokens = 16
+	//}
+
+	var topP *float64
+	if req.TopP != nil {
+		topP = kitutil.GetPointer(lo.FromPtr(req.TopP))
+	}
+
+	var frequencyPenaltyRaw, presencePenaltyRaw json.RawMessage
+	if req.FrequencyPenalty != nil {
+		frequencyPenaltyRaw, _ = kitutil.Marshal(req.FrequencyPenalty)
+	}
+	if req.PresencePenalty != nil {
+		presencePenaltyRaw, _ = kitutil.Marshal(req.PresencePenalty)
+	}
+
+	var promptCacheKeyRaw json.RawMessage
+	if req.PromptCacheKey != "" {
+		promptCacheKeyRaw, err = kitutil.Marshal(req.PromptCacheKey)
+		if err != nil {
+			return nil, fmt.Errorf("marshal prompt_cache_key: %w", err)
+		}
+	}
+
+	out := &dto.OpenAIResponsesRequest{
+		Model:             req.Model,
+		Input:             inputRaw,
+		Instructions:      instructionsRaw,
+		Stream:            req.Stream,
+		Temperature:       req.Temperature,
+		Text:              textRaw,
+		ToolChoice:        toolChoiceRaw,
+		Tools:             toolsRaw,
+		TopP:              topP,
+		FrequencyPenalty:  frequencyPenaltyRaw,
+		PresencePenalty:   presencePenaltyRaw,
+		User:              req.User,
+		ParallelToolCalls: parallelToolCallsRaw,
+		Store:             req.Store,
+		Metadata:          req.Metadata,
+		PromptCacheKey:    promptCacheKeyRaw,
+		EnableThinking:    req.EnableThinking,
+		ThinkingBudget:    req.ThinkingBudget,
+	}
+	if req.MaxTokens != nil || req.MaxCompletionTokens != nil {
+		out.MaxOutputTokens = lo.ToPtr(maxOutputTokens)
+	}
+
+	reasoningIntent, diagnostics, err := reasoning.FromOpenAIChat(req)
+	if err != nil {
+		return nil, reasoning.AsClientError(err)
+	}
+	convdiag.Add(ctx, diagnostics...)
+	if err := reasoning.ApplyToOpenAIResponses(out, reasoningIntent); err != nil {
+		return nil, reasoning.AsClientError(err)
+	}
+
+	return out, nil
+}

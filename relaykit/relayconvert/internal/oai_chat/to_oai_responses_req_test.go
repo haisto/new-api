@@ -52,12 +52,12 @@ func TestChatCompletionsRequestToResponsesRequestEmitsAssistantReasoning(t *test
 			})
 			require.NoError(t, err)
 
-			assert.Equal(t, "reasoning", gjson.GetBytes(got.Input, "1.type").String())
-			assert.Equal(t, "reasoning_text", gjson.GetBytes(got.Input, "1.content.0.type").String())
-			assert.Equal(t, reasoning, gjson.GetBytes(got.Input, "1.content.0.text").String())
-			assert.Equal(t, "assistant", gjson.GetBytes(got.Input, "2.role").String())
-			assert.Equal(t, "function_call", gjson.GetBytes(got.Input, "3.type").String())
-			assert.Equal(t, "function_call_output", gjson.GetBytes(got.Input, "4.type").String())
+			assert.Equal(t, "reasoning", ojson.GetBytes(got.Input, "1.type").String())
+			assert.Equal(t, "reasoning_text", ojson.GetBytes(got.Input, "1.content.0.type").String())
+			assert.Equal(t, reasoning, ojson.GetBytes(got.Input, "1.content.0.text").String())
+			assert.Equal(t, "assistant", ojson.GetBytes(got.Input, "2.role").String())
+			assert.Equal(t, "function_call", ojson.GetBytes(got.Input, "3.type").String())
+			assert.Equal(t, "function_call_output", ojson.GetBytes(got.Input, "4.type").String())
 		})
 	}
 }

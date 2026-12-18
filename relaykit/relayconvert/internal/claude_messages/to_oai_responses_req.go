@@ -20,7 +20,7 @@ func ClaudeMessagesRequestToOpenAIResponses(ctx context.Context, claudeRequest d
 		return nil, errors.New("model is required")
 	}
 
-	input, err := claudeMessagesToResponsesInput(claudeRequest.Messages)
+	input, err := claudeMessagesToResponsesInput(claudeRequest.Messages, convmeta.AllowsSyntheticResponsesReasoning(info))
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func claudeSystemToResponsesInstructions(request *dto.ClaudeRequest) (json.RawMe
 	return kitutil.Marshal(instructions.String())
 }
 
-func claudeMessagesToResponsesInput(messages []dto.ClaudeMessage) (json.RawMessage, error) {
+func claudeMessagesToResponsesInput(messages []dto.ClaudeMessage, allowSyntheticReasoning bool) (json.RawMessage, error) {
 	input := make([]map[string]any, 0, len(messages))
 	for messageIndex := range messages {
 		message := messages[messageIndex]
@@ -149,7 +149,7 @@ func claudeMessagesToResponsesInput(messages []dto.ClaudeMessage) (json.RawMessa
 		if err != nil {
 			return nil, fmt.Errorf("messages[%d].content: %w", messageIndex, err)
 		}
-		if role == "assistant" {
+		if role == "assistant" && allowSyntheticReasoning {
 			var reasoning strings.Builder
 			for blockIndex := range blocks {
 				block := &blocks[blockIndex]

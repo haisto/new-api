@@ -29,6 +29,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 	}
 	hostedBridge := relayconvert.NewClaudeHostedStreamBridge()
 	var upstreamErr, writeErr *types.NewAPIError
+	reasoningCapture := service.NewClaudeReasoningCapture(info)
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
 		var claudeResponse dto.ClaudeResponse
 		if err := common.UnmarshalJsonStr(data, &claudeResponse); err != nil {
@@ -43,6 +44,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 			return
 		}
 
+		reasoningCapture.ObserveEvent(&claudeResponse)
 		if claudeResponse.StopReason != "" {
 			maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason)
 		}
@@ -127,6 +129,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		}
 		common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, info.StreamStatus)
 	}
+	reasoningCapture.Finish()
 	return stream.Usage, nil
 }
 

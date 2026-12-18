@@ -14,7 +14,10 @@ import (
 // upstream reasoning content for tool calls and replays it when a client
 // omits it on a later turn (for example after switching channels).
 type ReasoningReplaySetting struct {
-	Enabled          bool     `json:"enabled"`
+	Enabled bool `json:"enabled"`
+	// ModelPatterns is an optional regex allow-list. Empty means every model is
+	// eligible, because model IDs may be aliases or custom names that do not
+	// contain the upstream provider name.
 	ModelPatterns    []string `json:"model_patterns"`
 	TTLSeconds       int      `json:"ttl_seconds"`
 	MaxEntries       int      `json:"max_entries"`
@@ -24,7 +27,7 @@ type ReasoningReplaySetting struct {
 
 var defaultReasoningReplaySetting = ReasoningReplaySetting{
 	Enabled:          true,
-	ModelPatterns:    []string{"(?i)deepseek"},
+	ModelPatterns:    nil,
 	TTLSeconds:       21600,
 	MaxEntries:       4096,
 	MaxCharsPerEntry: 1048576,

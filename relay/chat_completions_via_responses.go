@@ -2,7 +2,6 @@ package relay
 
 import (
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 
@@ -130,65 +129,80 @@ func relayResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, adaptor 
 	info.RelayMode = relayconstant.RelayModeResponses
 	info.RequestURLPath = "/v1/responses"
 
-	convertedRequest, err := adaptor.ConvertOpenAIResponsesRequest(c, info, *responsesReq)
-	if err != nil {
-		return nil, newConvertRequestFailedError(c, info, err)
-	}
-	relaycommon.AppendRequestConversionFromRequest(info, convertedRequest)
-
-	jsonData, err := common.Marshal(convertedRequest)
-	if err != nil {
-		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
-	}
-
-	jsonData, err = relaycommon.RemoveDisabledFields(jsonData, info.ChannelOtherSettings, info.ChannelSetting.PassThroughBodyEnabled)
-	if err != nil {
-		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
-	}
-	if !outboundApplied {
-		var apiErr *types.NewAPIError
-		if jsonData, apiErr = requestplugin.Outbound(c, info, jsonData); apiErr != nil {
-			return nil, apiErr
+	statusCodeMappingStr := c.GetString("status_code_mapping")
+	clientStream := info.IsStream
+	send := func() (*http.Response, *types.NewAPIError, string) {
+		convertedRequest, err := adaptor.ConvertOpenAIResponsesRequest(c, info, *responsesReq)
+		if err != nil {
+			return nil, newConvertRequestFailedError(c, info, err), ""
 		}
-		if len(info.ParamOverride) > 0 {
-			jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
-			if err != nil {
-				return nil, newAPIErrorFromParamOverride(err)
+		convertedRequest = applyReasoningReplayToConvertedRequest(info, convertedRequest)
+		relaycommon.AppendRequestConversionFromRequest(info, convertedRequest)
+
+		jsonData, err := common.Marshal(convertedRequest)
+		if err != nil {
+			return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry()), ""
+		}
+
+		jsonData, err = relaycommon.RemoveDisabledFields(jsonData, info.ChannelOtherSettings, info.ChannelSetting.PassThroughBodyEnabled)
+		if err != nil {
+			return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry()), ""
+		}
+		if !outboundApplied {
+			var apiErr *types.NewAPIError
+			if jsonData, apiErr = requestplugin.Outbound(c, info, jsonData); apiErr != nil {
+				return nil, apiErr, ""
+			}
+			if len(info.ParamOverride) > 0 {
+				jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
+				if err != nil {
+					return nil, newAPIErrorFromParamOverride(err), ""
+				}
 			}
 		}
-	}
-	if apiErr := requestplugin.Egress(c, info, jsonData); apiErr != nil {
-		return nil, apiErr
+		if apiErr := requestplugin.Egress(c, info, jsonData); apiErr != nil {
+			return nil, apiErr, ""
+		}
+
+		body, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
+		if err != nil {
+			return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry()), ""
+		}
+		defer closer.Close()
+		jsonData = nil
+
+		resp, err := adaptor.DoRequest(c, info, body)
+		if err != nil {
+			return nil, types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError), ""
+		}
+		if resp == nil {
+			return nil, types.NewOpenAIError(nil, types.ErrorCodeBadResponse, http.StatusInternalServerError), ""
+		}
+
+		httpResp := resp.(*http.Response)
+		upstreamStream := isResponsesEventStreamContentType(httpResp.Header.Get("Content-Type"))
+		info.IsStream = clientStream || upstreamStream
+		if httpResp.StatusCode != http.StatusOK {
+			apiErr, errorBody := service.RelayErrorHandlerForRetry(c.Request.Context(), httpResp)
+			return nil, apiErr, errorBody
+		}
+		return httpResp, nil, ""
 	}
 
-	body, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
-	if err != nil {
-		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
-	}
-	defer closer.Close()
-	jsonData = nil
-	var requestBody io.Reader = body
-
-	var httpResp *http.Response
-	resp, err := adaptor.DoRequest(c, info, requestBody)
-	if err != nil {
-		return nil, types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
-	}
-	if resp == nil {
-		return nil, types.NewOpenAIError(nil, types.ErrorCodeBadResponse, http.StatusInternalServerError)
-	}
-
-	statusCodeMappingStr := c.GetString("status_code_mapping")
-
-	httpResp = resp.(*http.Response)
-	clientStream := info.IsStream
-	upstreamStream := isResponsesEventStreamContentType(httpResp.Header.Get("Content-Type"))
-	info.IsStream = clientStream || upstreamStream
-	if httpResp.StatusCode != http.StatusOK {
-		newApiErr := service.RelayErrorHandler(c.Request.Context(), httpResp, false)
+	httpResp, newApiErr := sendWithReasoningRecovery(send,
+		func() bool {
+			return service.RepairMissingReasoningForResponses(info, responsesReq)
+		},
+		func() bool {
+			return service.StripSyntheticReasoningForResponses(info, responsesReq)
+		},
+	)
+	if newApiErr != nil {
 		service.ResetStatusCode(newApiErr, statusCodeMappingStr)
 		return nil, newApiErr
 	}
+	upstreamStream := isResponsesEventStreamContentType(httpResp.Header.Get("Content-Type"))
+	info.IsStream = clientStream || upstreamStream
 
 	if upstreamStream && clientStream {
 		usage, newApiErr := openaichannel.OaiResponsesToChatStreamHandler(c, info, httpResp)

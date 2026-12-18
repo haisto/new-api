@@ -87,6 +87,7 @@ type ReasoningReplayAudit struct {
 	Replayed int `json:"replayed,omitempty"`
 	Missed   int `json:"missed,omitempty"`
 	Stored   int `json:"stored,omitempty"`
+	Repaired int `json:"repaired,omitempty"`
 }
 
 type RelayInfo struct {
@@ -185,6 +186,9 @@ type RelayInfo struct {
 	// RequestPluginRecord, which every attempt keeps.
 	requestPluginIngressRecord int
 	ReasoningReplayAudit       *ReasoningReplayAudit
+	// SkipReasoningReplay suppresses proactive replay after a retry repair has
+	// already removed invalid reasoning/thinking from this request.
+	SkipReasoningReplay bool
 
 	PriceData hosttypes.PriceData
 

@@ -16,13 +16,13 @@ import (
 // Finish's usage through the normal text billing path, including interrupted
 // streams. Observe and Finish must be called by the same stream owner.
 type ResponsesUsageAccumulator struct {
-	info           *relaycommon.RelayInfo
-	usage          *dto.Usage
-	outputText     strings.Builder
-	imageCounter   relaycommon.ImageGenerationCallCounter
-	imageCommitted  bool
-	started         bool
-	finished        bool
+	info             *relaycommon.RelayInfo
+	usage            *dto.Usage
+	outputText       strings.Builder
+	imageCounter     relaycommon.ImageGenerationCallCounter
+	imageCommitted   bool
+	started          bool
+	finished         bool
 	reasoningCapture *ResponsesReasoningCapture
 }
 

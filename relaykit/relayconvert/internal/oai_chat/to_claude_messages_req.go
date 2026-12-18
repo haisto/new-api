@@ -263,7 +263,7 @@ func OpenAIChatRequestToClaudeMessages(c context.Context, info convmeta.Meta, te
 				text = "..."
 			}
 			if message.Role == "assistant" {
-				if reasoning := message.GetReasoningContent(); reasoning != "" {
+				if reasoning := message.GetReasoningContent(); reasoning != "" && convmeta.AllowsUnsignedClaudeThinking(info) {
 					claudeMessage.Content = []dto.ClaudeMediaMessage{
 						{
 							Type:     "thinking",
@@ -283,7 +283,7 @@ func OpenAIChatRequestToClaudeMessages(c context.Context, info convmeta.Meta, te
 		} else {
 			claudeMediaMessages := make([]dto.ClaudeMediaMessage, 0)
 			if message.Role == "assistant" {
-				if reasoning := message.GetReasoningContent(); reasoning != "" {
+				if reasoning := message.GetReasoningContent(); reasoning != "" && convmeta.AllowsUnsignedClaudeThinking(info) {
 					claudeMediaMessages = append(claudeMediaMessages, dto.ClaudeMediaMessage{
 						Type:     "thinking",
 						Thinking: kitutil.GetPointer(reasoning),
