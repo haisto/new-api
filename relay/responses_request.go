@@ -64,6 +64,7 @@ func PrepareResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, req *d
 	if err != nil {
 		return nil, nil, nil, newConvertRequestFailedError(c, info, err)
 	}
+	convertedRequest = applyReasoningReplayToConvertedRequest(info, convertedRequest)
 	relaycommon.AppendRequestConversionFromRequest(info, convertedRequest)
 	jsonData, err := common.Marshal(convertedRequest)
 	if err != nil {

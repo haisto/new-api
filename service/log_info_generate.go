@@ -72,10 +72,10 @@ func AppendReasoningReplayAdminInfo(relayInfo *relaycommon.RelayInfo, other *mod
 		return
 	}
 	audit := relayInfo.ReasoningReplayAudit
-	if audit.Replayed == 0 && audit.Missed == 0 && audit.Stored == 0 {
+	if audit.Replayed == 0 && audit.Missed == 0 && audit.Stored == 0 && audit.Repaired == 0 {
 		return
 	}
-	counts := make(map[string]int, 3)
+	counts := make(map[string]int, 4)
 	if audit.Replayed > 0 {
 		counts["replayed"] = audit.Replayed
 	}
@@ -84,6 +84,9 @@ func AppendReasoningReplayAdminInfo(relayInfo *relaycommon.RelayInfo, other *mod
 	}
 	if audit.Stored > 0 {
 		counts["stored"] = audit.Stored
+	}
+	if audit.Repaired > 0 {
+		counts["repaired"] = audit.Repaired
 	}
 	other.SetAdmin("reasoning_replay", counts)
 }

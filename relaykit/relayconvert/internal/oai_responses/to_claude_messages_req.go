@@ -95,6 +95,9 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 		itemType := strings.TrimSpace(kitutil.Interface2String(item["type"]))
 		switch itemType {
 		case ResponsesInputTypeReasoning:
+			if !convmeta.AllowsUnsignedClaudeThinking(info) {
+				continue
+			}
 			if text := responsesReasoningItemToText(item); text != "" {
 				if pendingReasoning == "" {
 					pendingReasoning = text

@@ -367,6 +367,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 	idle := time.NewTimer(timeout)
 	defer idle.Stop()
 	accepted := false
+	repaired := false
 	var pendingControl []byte
 	var sentControl []byte
 	var responseID string
@@ -439,6 +440,33 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 					rejected := types.WithOpenAIError(*rejection.Error, rejection.Status, types.ErrOptionWithSkipRetry())
 					if rejected.StatusCode < 400 || rejected.StatusCode > 599 {
 						rejected.StatusCode = http.StatusBadRequest
+					}
+					if !repaired {
+						var repairedNow bool
+						switch {
+						case isMissingReasoningError(rejected):
+							repairedNow = service.RepairMissingReasoningForResponses(info, &create.Request)
+						case isInvalidReasoningError(rejected):
+							repairedNow = service.StripSyntheticReasoningForResponses(info, &create.Request)
+						}
+						if repairedNow {
+							payload, buildErr := buildResponsesWSCreatePayload(c, info, create.Request, create.Generate, create.StreamID)
+							if buildErr != nil {
+								return buildErr
+							}
+							if err := s.writeTarget(websocket.TextMessage, payload); err != nil {
+								state.closeAfter = true
+								return types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
+							}
+							repaired = true
+							accepted = false
+							accumulator = service.NewResponsesUsageAccumulator(info)
+							info.StreamStatus = relaycommon.NewStreamStatus()
+							info.StreamStatus.RequireTerminal()
+							common.SetContextKey(c, appconstant.ContextKeyResponseStreamStatus, info.StreamStatus)
+							responseID = ""
+							continue
+						}
 					}
 					return rejected
 				}

@@ -38,6 +38,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		Usage:        &dto.Usage{},
 	}
 	var streamErr *types.NewAPIError
+	reasoningCapture := service.NewClaudeReasoningCapture(info)
 	// streamFailed means a Responses-native terminal error was sent successfully.
 	// In that case the scanner stops without a transport error and the partial
 	// upstream usage remains billable.
@@ -106,6 +107,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 			return
 		}
 
+		reasoningCapture.ObserveEvent(&claudeResponse)
 		if claudeResponse.StopReason != "" {
 			maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason)
 		}
@@ -180,5 +182,6 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 			return nil, streamErr
 		}
 	}
+	reasoningCapture.Finish()
 	return claudeInfo.Usage, nil
 }

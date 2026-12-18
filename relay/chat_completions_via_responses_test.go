@@ -22,6 +22,109 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestIsMissingReasoningError(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+		status  int
+		want    bool
+	}{
+		{
+			name:    "deepseek reasoning_text",
+			message: "The `reasoning_text` in the thinking mode must be passed back to the API",
+			status:  http.StatusBadRequest,
+			want:    true,
+		},
+		{
+			name:    "reasoning_content required",
+			message: "reasoning_content is required for tool calls",
+			status:  http.StatusBadRequest,
+			want:    true,
+		},
+		{
+			name:    "thinking block missing",
+			message: "thinking block is missing",
+			status:  http.StatusUnprocessableEntity,
+			want:    true,
+		},
+		{
+			name:    "unrelated bad request",
+			message: "invalid model",
+			status:  http.StatusBadRequest,
+			want:    false,
+		},
+		{
+			name:    "unexpected status",
+			message: "reasoning_text must be passed back",
+			status:  http.StatusInternalServerError,
+			want:    false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			apiErr := relaytypes.WithOpenAIError(relaytypes.OpenAIError{
+				Message: tt.message,
+				Type:    "invalid_request_error",
+			}, tt.status)
+			assert.Equal(t, tt.want, isMissingReasoningError(apiErr))
+		})
+	}
+}
+
+func TestReasoningErrorClassificationUsesPlainBodyAndRejectsInvalid(t *testing.T) {
+	apiErr := relaytypes.WithOpenAIError(relaytypes.OpenAIError{Message: "bad response status code 400"}, http.StatusBadRequest)
+	assert.True(t, isMissingReasoningError(apiErr, "reasoning_text must be passed back"))
+	assert.True(t, isInvalidReasoningError(apiErr, "thinking block signature is invalid"))
+	assert.False(t, isMissingReasoningError(apiErr, "thinking parameter is required"))
+	assert.False(t, isInvalidReasoningError(apiErr, "invalid model"))
+}
+
+func TestSendWithReasoningRepairRetriesOnce(t *testing.T) {
+	calls := 0
+	repairCalls := 0
+	resp, apiErr := sendWithReasoningRepair(
+		func() (*http.Response, *relaytypes.NewAPIError) {
+			calls++
+			if calls == 1 {
+				return nil, relaytypes.WithOpenAIError(relaytypes.OpenAIError{
+					Message: "The `reasoning_text` in the thinking mode must be passed back to the API",
+					Type:    "invalid_request_error",
+				}, http.StatusBadRequest)
+			}
+			return &http.Response{StatusCode: http.StatusOK}, nil
+		},
+		func() bool {
+			repairCalls++
+			return true
+		},
+	)
+	require.Nil(t, apiErr)
+	require.NotNil(t, resp)
+	assert.Equal(t, 2, calls)
+	assert.Equal(t, 1, repairCalls)
+
+	// Unrelated errors do not trigger repair or a retry.
+	calls = 0
+	repairCalls = 0
+	_, apiErr = sendWithReasoningRepair(
+		func() (*http.Response, *relaytypes.NewAPIError) {
+			calls++
+			return nil, relaytypes.WithOpenAIError(relaytypes.OpenAIError{
+				Message: "invalid model",
+				Type:    "invalid_request_error",
+			}, http.StatusBadRequest)
+		},
+		func() bool {
+			repairCalls++
+			return true
+		},
+	)
+	require.NotNil(t, apiErr)
+	assert.Equal(t, 1, calls)
+	assert.Equal(t, 0, repairCalls)
+}
+
 func TestPrepareResponsesRequestRetainsConvertedAdaptor(t *testing.T) {
 	type capturedRequest struct {
 		path string

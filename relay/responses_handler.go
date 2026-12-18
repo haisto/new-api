@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	relaychannel "github.com/QuantumNous/new-api/relay/channel"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
@@ -46,29 +47,42 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 		)
 	}
 
-	adaptor, requestBody, closer, apiErr := PrepareResponsesRequest(c, info, responsesReq)
-	if apiErr != nil {
-		return apiErr
-	}
-	defer closer.Close()
-
-	var httpResp *http.Response
-	resp, err := adaptor.DoRequest(c, info, requestBody)
-	if err != nil {
-		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
-	}
-
+	var adaptor relaychannel.Adaptor
 	statusCodeMappingStr := c.GetString("status_code_mapping")
-
-	if resp != nil {
-		httpResp = resp.(*http.Response)
-
-		if httpResp.StatusCode != http.StatusOK {
-			newAPIError = service.RelayErrorHandler(c.Request.Context(), httpResp, false)
-			// reset status code 重置状态码
-			service.ResetStatusCode(newAPIError, statusCodeMappingStr)
-			return newAPIError
+	send := func() (*http.Response, *types.NewAPIError, string) {
+		preparedAdaptor, requestBody, closer, apiErr := PrepareResponsesRequest(c, info, responsesReq)
+		if apiErr != nil {
+			return nil, apiErr, ""
 		}
+		adaptor = preparedAdaptor
+		defer closer.Close()
+
+		resp, err := adaptor.DoRequest(c, info, requestBody)
+		if err != nil {
+			return nil, types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError), ""
+		}
+		if resp == nil {
+			return nil, nil, ""
+		}
+		httpResp := resp.(*http.Response)
+		if httpResp.StatusCode != http.StatusOK {
+			apiErr, errorBody := service.RelayErrorHandlerForRetry(c.Request.Context(), httpResp)
+			return nil, apiErr, errorBody
+		}
+		return httpResp, nil, ""
+	}
+
+	httpResp, newAPIError := sendWithReasoningRecovery(send,
+		func() bool {
+			return service.RepairMissingReasoningForResponses(info, responsesReq)
+		},
+		func() bool {
+			return service.StripSyntheticReasoningForResponses(info, responsesReq)
+		},
+	)
+	if newAPIError != nil {
+		service.ResetStatusCode(newAPIError, statusCodeMappingStr)
+		return newAPIError
 	}
 
 	usage, newAPIError := adaptor.DoResponse(c, httpResp, info)

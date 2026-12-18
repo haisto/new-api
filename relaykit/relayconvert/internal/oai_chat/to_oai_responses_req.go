@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/internal/convdiag"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
@@ -76,8 +77,8 @@ func convertChatResponseFormatToResponsesText(reqFormat *dto.ResponseFormat) jso
 	return textRaw
 }
 
-func appendAssistantReasoningInputItem(inputItems []map[string]any, msg dto.Message, role string) []map[string]any {
-	if role != "assistant" {
+func appendAssistantReasoningInputItem(inputItems []map[string]any, msg dto.Message, role string, allow bool) []map[string]any {
+	if !allow || role != "assistant" {
 		return inputItems
 	}
 	reasoning := msg.GetReasoningContent()
@@ -96,6 +97,10 @@ func appendAssistantReasoningInputItem(inputItems []map[string]any, msg dto.Mess
 }
 
 func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.GeneralOpenAIRequest) (*dto.OpenAIResponsesRequest, error) {
+	return ChatCompletionsRequestToResponsesRequestWithMeta(ctx, nil, req)
+}
+
+func ChatCompletionsRequestToResponsesRequestWithMeta(ctx context.Context, info convmeta.Meta, req *dto.GeneralOpenAIRequest) (*dto.OpenAIResponsesRequest, error) {
 	if req == nil {
 		return nil, errors.New("request is nil")
 	}
@@ -107,6 +112,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 	}
 
 	var instructionsParts []string
+	allowSyntheticReasoning := convmeta.AllowsSyntheticResponsesReasoning(info)
 	inputItems := make([]map[string]any, 0, len(req.Messages))
 
 	for _, msg := range req.Messages {
@@ -180,7 +186,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 
 		if msg.Content == nil {
 			item["content"] = ""
-			inputItems = appendAssistantReasoningInputItem(inputItems, msg, role)
+			inputItems = appendAssistantReasoningInputItem(inputItems, msg, role, allowSyntheticReasoning)
 			inputItems = append(inputItems, item)
 
 			if role == "assistant" {
@@ -208,7 +214,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 
 		if msg.IsStringContent() {
 			item["content"] = msg.StringContent()
-			inputItems = appendAssistantReasoningInputItem(inputItems, msg, role)
+			inputItems = appendAssistantReasoningInputItem(inputItems, msg, role, allowSyntheticReasoning)
 			inputItems = append(inputItems, item)
 
 			if role == "assistant" {
@@ -274,7 +280,7 @@ func ChatCompletionsRequestToResponsesRequest(ctx context.Context, req *dto.Gene
 			}
 		}
 		item["content"] = contentParts
-		inputItems = appendAssistantReasoningInputItem(inputItems, msg, role)
+		inputItems = appendAssistantReasoningInputItem(inputItems, msg, role, allowSyntheticReasoning)
 		inputItems = append(inputItems, item)
 
 		if role == "assistant" {
