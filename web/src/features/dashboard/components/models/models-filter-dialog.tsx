@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Filter, RotateCcw, Calendar, Search } from 'lucide-react'
+import { Filter, RotateCcw, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,10 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  TIME_GRANULARITY_OPTIONS,
-  TIME_RANGE_PRESETS,
-} from '@/features/dashboard/constants'
+import { TIME_GRANULARITY_OPTIONS } from '@/features/dashboard/constants'
 import {
   buildDefaultDashboardFilters,
   cleanFilters,
@@ -47,8 +44,9 @@ import type {
   DashboardFilters,
 } from '@/features/dashboard/types'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
-import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
+
+import { QuickRangeSelector } from './quick-range-selector'
 
 interface ModelsFilterProps {
   preferences: DashboardChartPreferences
@@ -59,27 +57,6 @@ interface ModelsFilterProps {
   onReset: () => void
   titleKey?: string
   descriptionKey?: string
-}
-
-// Quick-range presets imply a sensible granularity (matching the app's
-// range<->granularity pairing), so picking "7 Days" requests daily buckets
-// instead of leaving the granularity on its previous value (e.g. hourly).
-function granularityForRangeDays(days: number): TimeGranularity {
-  if (days <= 1) return 'hour'
-  if (days >= 29) return 'week'
-  return 'day'
-}
-
-// Highlights the matching quick-range button when the applied range spans an
-// exact preset; custom ranges leave every quick button unselected.
-function detectQuickRangeDays(
-  filters: DashboardFilters | undefined
-): number | null {
-  const start = filters?.start_timestamp
-  const end = filters?.end_timestamp
-  if (!start || !end) return null
-  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000)
-  return TIME_RANGE_PRESETS.some((preset) => preset.days === days) ? days : null
 }
 
 /**
@@ -107,10 +84,6 @@ export function ModelsFilter(props: ModelsFilterProps) {
     () =>
       props.currentFilters ?? buildDefaultDashboardFilters(props.preferences)
   )
-  const [selectedRange, setSelectedRange] = useState<number | null>(() =>
-    detectQuickRangeDays(props.currentFilters)
-  )
-
   const handleOpenChange = (nextOpen: boolean) => {
     // Sync the editing state from the applied filters every time the dialog
     // opens so a previously applied manual range is preserved.
@@ -118,7 +91,6 @@ export function ModelsFilter(props: ModelsFilterProps) {
       const applied =
         props.currentFilters ?? buildDefaultDashboardFilters(props.preferences)
       setFilters(applied)
-      setSelectedRange(detectQuickRangeDays(applied))
     }
     setOpen(nextOpen)
   }
@@ -140,7 +112,6 @@ export function ModelsFilter(props: ModelsFilterProps) {
       start_timestamp: start,
       end_timestamp: end,
     })
-    setSelectedRange(days)
     props.onReset()
     setOpen(false)
   }
@@ -150,20 +121,6 @@ export function ModelsFilter(props: ModelsFilterProps) {
     value: Date | string | undefined
   ) => {
     setFilters((prev) => ({ ...prev, [field]: value }))
-    if (field === 'start_timestamp' || field === 'end_timestamp')
-      setSelectedRange(null)
-  }
-
-  const handleQuickRange = (days: number) => {
-    const { start, end } = getRollingDateRange(days)
-
-    setFilters((prev) => ({
-      ...prev,
-      start_timestamp: start,
-      end_timestamp: end,
-      time_granularity: granularityForRangeDays(days),
-    }))
-    setSelectedRange(days)
   }
 
   return (
@@ -200,30 +157,10 @@ export function ModelsFilter(props: ModelsFilterProps) {
       <ScrollArea className='h-full pr-3 sm:pr-4'>
         <div className='grid gap-2.5 py-2'>
           {/* Quick time range selection */}
-          <div className='grid gap-2'>
-            <Label className='flex items-center gap-2'>
-              <Calendar className='h-4 w-4' />
-              {t('Quick Range')}
-            </Label>
-            <div className='grid grid-cols-2 gap-2 sm:flex'>
-              {TIME_RANGE_PRESETS.map((range) => (
-                <Button
-                  key={range.days}
-                  type='button'
-                  size='sm'
-                  variant={selectedRange === range.days ? 'default' : 'outline'}
-                  onClick={() => handleQuickRange(range.days)}
-                  className={cn(
-                    'flex-1',
-                    selectedRange === range.days &&
-                      'ring-ring ring-2 ring-offset-2'
-                  )}
-                >
-                  {t(range.label)}
-                </Button>
-              ))}
-            </div>
-          </div>
+          <QuickRangeSelector
+            filters={filters}
+            onSelect={(range) => setFilters((prev) => ({ ...prev, ...range }))}
+          />
 
           <SectionDivider label={t('Custom Time Range')} />
 
