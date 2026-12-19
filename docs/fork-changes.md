@@ -104,12 +104,43 @@
 - 「昨天」范围固定为昨天 `00:00:00` 至 `23:59:59`。
 - `Yesterday` 文案补齐 7 个语言包。
 
-对应提交：当前工作区未提交
+对应提交：`c2719fbd9`
 
 主要文件：`web/src/features/usage-logs/components/compact-date-time-range-picker.tsx`、`web/src/i18n/locales/`
+
+## 7. Dashboard 快速时间范围
+
+目标：`dashboard/models` 与 `dashboard/flow` 共用的筛选器提供与使用日志一致的快捷时间选项，同时保留 dashboard 原有按钮样式和布局。
+
+需求与约束：
+
+- 快速范围按钮顺序：今天、昨天、7 天、本周、30 天、本月。
+- 今天、昨天为完整自然日 `00:00:00` 至 `23:59:59.999`；7 天 / 30 天为包含今天向前 7 / 30 天；本周 / 本月为完整自然周 / 月。
+- 粒度：今天 / 昨天使用小时，7 天 / 本周使用天，30 天 / 本月使用周。
+- 按钮保持原有 dashboard `outline` / 选中 `default` + `ring` 样式，不套用使用日志的 `secondary` 小按钮样式。
+- 遵循 `upstream-merge-friendly`：预设与选中判断放在 fork 自有文件 `quick-range-presets.ts`，按钮组件放在 `quick-range-selector.tsx`；上游 `models-filter-dialog.tsx` 只保留薄接入点。
+
+对应提交：当前工作区未提交
+
+主要文件：`web/src/features/dashboard/lib/quick-range-presets.ts`、`web/src/features/dashboard/components/models/quick-range-selector.tsx`、`web/src/features/dashboard/components/models/models-filter-dialog.tsx`
+
+## 8. Dashboard 模型统计缓存率
+
+目标：在 `dashboard/models` 的「缓存读取」统计卡片底部说明行补充一个小缓存率。
+
+需求与约束：
+
+- 计算方式：`cache_read_tokens / total_tokens × 100`，结果限制在 `0%`～`100%`，最大只能 100%。
+- 显示在卡片底部说明行：`统计 Token 数 · xx.x%`，小号继承说明行样式，悬停显示缓存率提示。
+- `usage-logs/common` 的 `TokenCacheRate` 同步限制最大 100%，并新增回归测试：`cacheReadTokens=1500 / promptTokens=1000` 时显示 `100.0%`。
+- 遵循 `upstream-merge-friendly`：新增 fork 自有文件 `cache-hit-rate.tsx`，上游 `log-stat-cards.tsx` 只做局部接入。
+
+对应提交：当前工作区未提交
+
+主要文件：`web/src/features/dashboard/components/models/cache-hit-rate.tsx`、`web/src/features/dashboard/components/models/log-stat-cards.tsx`、`web/src/features/usage-logs/components/token-cache-rate.tsx`
 
 ## 当前基线
 
 - 当前分支基于 upstream/main `bd900c868`
 - 当前版本号：`v1.0.0-rc.53`（`common/constants.go`，提交 `2d1aacfea`）
-- 最近提交：`0bcfb65c8 docs: record fork change requirements`
+- 最近提交：`dddd74a82 docs: record log UI changes in fork changes`
