@@ -1,0 +1,82 @@
+# Fork 改动需求记录
+
+本仓库基于 upstream new-api，并长期合并 upstream/main。本文档专门记录我们有意保留的 fork 改动需求、设计约束和对应提交，后续合并上游时用于核对，避免把有意为之的行为当成 bug 修掉或合并丢失。
+
+所有改动同时遵循 `.agents/skills/upstream-merge-friendly/SKILL.md`：优先新增 fork 自有文件，必须改上游文件时保持改动小、连续、局部。
+
+## 1. 渠道会话密钥粘性（sticky multi-key + key affinity）
+
+目标：多 key 渠道下，同一会话尽量固定使用同一个上游 key，减少 key 频繁切换导致的上游 prompt 缓存失效。
+
+需求与约束：
+
+- 渠道 `multi_key_mode` 在 `random` / `polling` 之外新增 `sticky`；前端渠道表单同步提供该模式并补齐 7 个语言包。
+- 首次请求选定 key 后绑定会话；重试不得改写绑定，避免临时失败导致会话在 key 之间抖动。
+- 绑定的 key 被禁用、删除或替换时视为失效，重新选择；请求实际成功时由成功回写钩子收敛到成功的 key。
+- 会话指纹优先复用渠道亲和性规则；没有规则时退化为 API token 身份；无可用身份或未开启时保持原有选择逻辑。
+- 不新增独立开关：跟随现有「会话亲和性」主开关 `channel_affinity_setting.enabled`；`channel_key_affinity_setting` 只保留 `ttl_seconds` / `max_entries` 调参。
+- 清除亲和性缓存（全部 / 按规则）时同步清除会话 key 绑定。
+- sticky 在亲和性关闭时回退轮询行为；`InitChannelCache` 同步缓存时保留 sticky 的轮询索引。
+
+对应提交：`2481aa71a`、`345821be7`、`5479d8ba2`
+
+主要文件：`service/channel_key_affinity.go`、`setting/operation_setting/channel_key_affinity_setting.go`、`middleware/distributor.go`、`model/channel.go`、`model/channel_cache.go`、`relay/responses_websocket.go`、`constant/multi_key_mode.go`、`web/src/features/channels/`
+
+## 2. Reasoning replay（工具调用推理回传）
+
+目标：上游返回的 reasoning / thinking 内容在后序请求被客户端省略时，由网关缓存并在需要时回放，解决 DeepSeek 等推理模型多轮工具调用报 `reasoning_text` 丢失的问题；不依赖模型名判断，通用生效。
+
+需求与约束：
+
+- 不按模型名门控：`reasoning_replay.model_patterns` 默认 `nil` 表示所有模型生效；只有显式配置正则白名单时才按模型名过滤。
+- 默认配置：`enabled=true`、`missing_fallback=pass`（可选 `space`）、`ttl_seconds=21600`、`max_entries=4096`、`max_chars_per_entry=1048576`；修改 `max_entries` 需热更新重建缓存；审计只记录计数到 `admin_info.reasoning_replay`。
+- 捕获/回放覆盖 OpenAI Chat / Responses（流式、Chat↔Responses 互转、buffered Responses、WebSocket accumulator）与 Claude 响应路径；relaykit 补齐 Chat↔Responses、Claude↔Chat/Responses 的 reasoning/thinking 映射。
+- Claude thinking 保留 signature；严格 Claude 渠道不注入无签名的 thinking，支持 signed 回放；Responses 保留 provider-issued reasoning item，不默认自行合成。
+- 错误驱动修复：invalid reasoning 清理后重试；识别非 JSON 错误体；错误匹配保持收敛；覆盖 Chat 流多 choice / 无 finish_reason、`reasoning_text` delta、WebSocket 错误修复、buffered Responses 无终态缓存以及终态 reset 保留 reasoning。
+
+对应提交：`02f0ac679`、`3fabdf2bf`
+
+主要文件：`setting/model_setting/reasoning_replay.go`、`service/reasoning_replay.go`、`relay/reasoning_repair.go`、`relay/responses_websocket.go`、`relaykit/relayconvert/`
+
+## 3. Sans 字体观感对齐 v1.0.0-rc.40
+
+目标：用户偏好 v1.0.0-rc.40 的 Sans 实际渲染观感。
+
+需求与约束：
+
+- `web/src/styles/theme.css` 中 `--font-public-sans` 刻意保留为 `'Public Sans', sans-serif`，**不要改回** `'Public Sans Variable'`。
+- `@fontsource-variable/public-sans` 注册的字体族名是 `Public Sans Variable`，因此该字体栈会回退到浏览器 `sans-serif`，与 rc.40 实际渲染一致；代码中已写明注释说明这是有意选择。
+
+对应提交：`35ebd074f`
+
+主要文件：`web/src/styles/theme.css`
+
+## 4. 使用日志 Tokens 缓存率
+
+目标：在日志列表 Tokens 列的「缓存↓ xxx」后显示缓存占比，便于直观看缓存效果。
+
+需求与约束：
+
+- 计算方式：`cache_tokens / prompt_tokens × 100`，保留 1 位小数显示为 `· xx.x%`。
+- 分层染色：`≥90%` 绿色、`≥70%` 黄色、`≥50%` 橙色、`<50%` 红色（含暗色主题）。
+- 桌面端 Tokens 列右对齐；悬停提示：`缓存读取 xxx / 输入 xxx · 缓存占比 xx.x%（优秀/良好/一般/偏低）`。
+- 移动端日志卡片同步展示；文案补齐 7 个语言包。
+
+对应提交：`975702e33`
+
+主要文件：`web/src/features/usage-logs/components/token-cache-rate.tsx`、`web/src/features/usage-logs/components/columns/common-logs-columns.tsx`、`web/src/features/usage-logs/components/common-log-mobile-card.tsx`、`web/src/i18n/locales/`
+
+## 5. 上游合并友好规范
+
+目标：降低后续合并 upstream 的冲突成本。
+
+需求与约束：
+
+- 项目级技能位于 `.agents/skills/upstream-merge-friendly/SKILL.md`：编码前优先考虑新增 fork 自有文件/扩展点，尽量少改上游共享文件；必须改时保持 hunk 小且连续，不做无关格式化、重命名或重构。
+
+对应提交：`5793d1bd5`
+
+## 当前基线
+
+- 当前分支基于 upstream/main `bd900c868`
+- 当前版本号：`v1.0.0-rc.53`（`common/constants.go`，提交 `2d1aacfea`）
