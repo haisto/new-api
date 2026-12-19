@@ -50,6 +50,17 @@ describe('TokenCacheRate', () => {
     }
   )
 
+  it('caps the cache rate at 100%', () => {
+    render(<TokenCacheRate promptTokens={1000} cacheReadTokens={1500} />)
+
+    const rate = screen.getByText('· 100.0%')
+    expect(rate).toBeVisible()
+    expect(rate).toHaveAttribute(
+      'title',
+      'Cache Read 1,500 / Input 1,000 · Cache hit rate 100.0% (Excellent cache hit rate)'
+    )
+  })
+
   it('renders nothing when input or cache read tokens are missing', () => {
     const { container, rerender } = render(
       <TokenCacheRate promptTokens={0} cacheReadTokens={300} />

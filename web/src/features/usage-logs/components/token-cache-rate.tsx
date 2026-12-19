@@ -59,7 +59,10 @@ export function TokenCacheRate(props: {
   const { t } = useTranslation()
   if (props.promptTokens <= 0 || props.cacheReadTokens <= 0) return null
 
-  const rate = (props.cacheReadTokens / props.promptTokens) * 100
+  const rate = Math.min(
+    100,
+    Math.max(0, (props.cacheReadTokens / props.promptTokens) * 100)
+  )
   const tier = resolveCacheRateTier(rate)
   const rateText = `${rate.toFixed(1)}%`
   const title = `${t('Cache Read')} ${props.cacheReadTokens.toLocaleString()} / ${t('Input')} ${props.promptTokens.toLocaleString()} · ${t('Cache hit rate')} ${rateText} (${t(tier.labelKey)})`

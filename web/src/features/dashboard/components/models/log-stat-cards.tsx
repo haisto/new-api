@@ -38,6 +38,8 @@ import { computeTimeRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { CacheHitRate } from './cache-hit-rate'
+
 interface LogStatCardsProps {
   filters?: DashboardFilters
   onDataUpdate?: (data: QuotaDataItem[], loading: boolean) => void
@@ -178,6 +180,15 @@ export function LogStatCards(props: LogStatCardsProps) {
                 </div>
                 <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
                   {it.desc}
+                  {it.key === 'cacheRead' ? (
+                    <>
+                      {' · '}
+                      <CacheHitRate
+                        cacheReadTokens={stats?.totalCacheReadTokens ?? 0}
+                        totalTokens={stats?.totalTokens ?? 0}
+                      />
+                    </>
+                  ) : null}
                 </div>
               </>
             )
