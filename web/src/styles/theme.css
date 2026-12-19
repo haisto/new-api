@@ -20,7 +20,11 @@ For commercial licensing, please contact support@quantumnous.com
 
 @theme inline {
   --font-sans: var(--font-ui-sans);
-  --font-public-sans: 'Public Sans Variable', 'Public Sans', sans-serif;
+  /* Keep the family name as 'Public Sans' (not 'Public Sans Variable'):
+   * @fontsource-variable registers 'Public Sans Variable', so this stack
+   * intentionally falls back to the browser's sans-serif font and matches
+   * v1.0.0-rc.40's actual rendering, which is the preferred look. */
+  --font-public-sans: 'Public Sans', sans-serif;
   /* Editorial serif token — the body face used by the `serif` font axis
    * and by presets that opt in (currently Anthropic). Lora carries only
    * Latin glyphs, so the stack walks through CJK serifs (Noto / Source Han
