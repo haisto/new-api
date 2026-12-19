@@ -76,7 +76,40 @@
 
 对应提交：`5793d1bd5`
 
+## 6. 使用日志界面补充
+
+### 6.1「已处理」标记布局
+
+目标：日志列表里的请求处理「已处理」标记不要单独占一列，也不要撑高模型列。
+
+需求与约束：
+
+- 标记位于模型列，与模型徽标同行，视觉顺序为：模型徽标 → 路由图标 → 已处理；不换行、不增加行高。
+- 通过 `ModelBadge` 的可选 `afterBadge` 插槽接入，点击标记不触发模型详情弹窗。
+- 模型列宽设为 `230`，为徽标、路由图标和标记留出空间。
+- 标记移除原生 `title`，只保留自定义 tooltip，避免浏览器原生提示重复出现。
+- 保持最小上游冲突：只修改 3 个上游前端文件，上游测试文件不改；使用 `order-1` / `order-2` 在不移动上游 DOM 结构的情况下调整视觉顺序。
+
+对应提交：`a042c8782`
+
+主要文件：`web/src/features/usage-logs/components/columns/common-logs-columns.tsx`、`web/src/features/usage-logs/components/model-badge.tsx`、`web/src/features/usage-logs/components/request-plugin-record.tsx`
+
+### 6.2 时间范围「昨天」快捷项
+
+目标：使用日志的时间范围选择器补充「昨天」预设。
+
+需求与约束：
+
+- 快捷按钮顺序：今天、昨天、7 天、本周、30 天、本月。
+- 「昨天」范围固定为昨天 `00:00:00` 至 `23:59:59`。
+- `Yesterday` 文案补齐 7 个语言包。
+
+对应提交：当前工作区未提交
+
+主要文件：`web/src/features/usage-logs/components/compact-date-time-range-picker.tsx`、`web/src/i18n/locales/`
+
 ## 当前基线
 
 - 当前分支基于 upstream/main `bd900c868`
 - 当前版本号：`v1.0.0-rc.53`（`common/constants.go`，提交 `2d1aacfea`）
+- 最近提交：`0bcfb65c8 docs: record fork change requirements`
