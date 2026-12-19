@@ -40,6 +40,7 @@ import {
 } from '../lib/utils'
 import { ModelBadge, ResponseModelDetails } from './model-badge'
 import { StreamTpsCell, TimingMetricsCell } from './timing-metrics-cell'
+import { TokenCacheRate } from './token-cache-rate'
 import { useUsageLogsContext } from './usage-logs-provider'
 
 type FieldName =
@@ -312,6 +313,10 @@ export function CommonLogMobileCard<TData>(props: {
               {t('Cache')} ↑ {cacheWrite.toLocaleString()}
             </span>
           )}
+          <TokenCacheRate
+            promptTokens={log.prompt_tokens}
+            cacheReadTokens={cacheRead}
+          />
         </div>
       )}
       {contentCell && (

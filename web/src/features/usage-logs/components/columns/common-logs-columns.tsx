@@ -78,6 +78,7 @@ import { LogCostDisplay } from '../log-cost-display'
 import { ModelBadge } from '../model-badge'
 import { RequestPluginLogMarker } from '../request-plugin-record'
 import { TimingMetricsCell, StreamTpsCell } from '../timing-metrics-cell'
+import { TokenCacheRate } from '../token-cache-rate'
 import { useUsageLogsContext } from '../usage-logs-provider'
 
 interface DetailSegment {
@@ -770,6 +771,11 @@ export function useCommonLogsColumns(
                       ↑ {cacheWriteTokens.toLocaleString()}
                     </span>
                   )}
+                  <TokenCacheRate
+                    promptTokens={promptTokens}
+                    cacheReadTokens={cacheReadTokens}
+                    className='ml-auto'
+                  />
                 </div>
               )}
             </div>
