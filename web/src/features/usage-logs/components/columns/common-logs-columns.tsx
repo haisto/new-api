@@ -690,19 +690,25 @@ export function useCommonLogsColumns(
           const requestPlugins = parseLogOther(log.other)?.request_plugins
 
           return (
-            <div className='flex w-fit flex-col gap-0.5'>
-              <ModelBadge
-                modelName={modelInfo.name}
-                actualModel={modelInfo.actualModel}
-                responseModel={modelInfo.responseModel}
-              />
-              {requestPlugins?.length ? (
-                <RequestPluginLogMarker items={requestPlugins} />
-              ) : null}
-            </div>
+            <ModelBadge
+              modelName={modelInfo.name}
+              actualModel={modelInfo.actualModel}
+              responseModel={modelInfo.responseModel}
+              afterBadge={
+                requestPlugins?.length ? (
+                  <span
+                    className='order-1 inline-flex'
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <RequestPluginLogMarker items={requestPlugins} />
+                  </span>
+                ) : undefined
+              }
+            />
           )
         },
         meta: { mobileTitle: true },
+        size: 230,
       },
       {
         accessorKey: 'is_stream',

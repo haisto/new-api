@@ -529,6 +529,7 @@ export function RequestPluginLogMarker(props: {
             variant='info'
             size='sm'
             copyable={false}
+            title={undefined}
           />
         </TooltipTrigger>
         <TooltipContent side='top' className='max-w-xs break-words'>

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { AlertTriangle, Route } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -42,6 +43,7 @@ interface ModelBadgeProps {
   className?: string
   wrapText?: boolean
   onInspect?: () => void
+  afterBadge?: ReactNode
 }
 
 function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
@@ -126,18 +128,28 @@ export function ModelBadge(props: ModelBadgeProps) {
         </CopyButton>
       )
     }
+    if (props.afterBadge) {
+      return (
+        <div className='flex w-fit items-center gap-1'>
+          <ModelBadgeContent {...props} copyable />
+          {props.afterBadge}
+        </div>
+      )
+    }
     return <ModelBadgeContent {...props} copyable />
   }
 
   const content = (
     <>
       <ModelBadgeContent {...props} copyable={false} />
+      {props.afterBadge}
       {mismatch && (
         <StatusBadge
           icon={AlertTriangle}
           label={responseModelLabel}
           variant='warning'
           copyable={false}
+          className='order-2'
         />
       )}
       {!mismatch && props.actualModel && (
