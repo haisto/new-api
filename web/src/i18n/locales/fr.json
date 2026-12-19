@@ -7791,6 +7791,7 @@
     "years": "ans",
     "Yes": "Oui",
     "Yes, the soft colors and wide frame suit a phone wallpaper. I sent the full answer to alex@example.com; call +14155550123 if you would like a different crop.": "Oui, les couleurs douces et le cadrage large conviennent à un fond d’écran de téléphone. J’ai envoyé la réponse complète à claire@example.com ; appelez le +33612345678 si vous voulez un autre recadrage.",
+    "Yesterday": "Hier",
     "You are about to delete {{count}} API key(s).": "Vous êtes sur le point de supprimer {{count}} clé(s) API.",
     "You are offline. Updates will be checked when you reconnect.": "Vous êtes hors ligne. La vérification reprendra à la reconnexion.",
     "You are running the latest version ({{version}}).": "Vous utilisez la dernière version ({{version}}).",

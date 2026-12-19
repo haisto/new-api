@@ -7791,6 +7791,7 @@
     "years": "年",
     "Yes": "はい",
     "Yes, the soft colors and wide frame suit a phone wallpaper. I sent the full answer to alex@example.com; call +14155550123 if you would like a different crop.": "はい、やわらかい色合いと広い構図はスマホの壁紙に向いています。詳しい回答は taro@example.com に送りました。別のトリミングが必要なら +819012345678 に電話してください。",
+    "Yesterday": "昨日",
     "You are about to delete {{count}} API key(s).": "{{count}}個のAPIキーを削除しようとしています。",
     "You are offline. Updates will be checked when you reconnect.": "オフラインです。再接続後に更新を確認します。",
     "You are running the latest version ({{version}}).": "最新バージョン ({{version}}) を使用中です。",

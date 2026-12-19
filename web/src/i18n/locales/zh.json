@@ -7791,6 +7791,7 @@
     "years": "年",
     "Yes": "是",
     "Yes, the soft colors and wide frame suit a phone wallpaper. I sent the full answer to alex@example.com; call +14155550123 if you would like a different crop.": "适合。颜色柔和，画面也够宽，做手机壁纸没问题。详细回复已发到 zhangwei@example.com，想换个裁剪方式可以打 138 1234 5678。",
+    "Yesterday": "昨天",
     "You are about to delete {{count}} API key(s).": "您即将删除 {{count}} 个 API 密钥。",
     "You are offline. Updates will be checked when you reconnect.": "当前处于离线状态，恢复联网后将检查更新。",
     "You are running the latest version ({{version}}).": "您正在运行最新版本 ({{version}})。",
