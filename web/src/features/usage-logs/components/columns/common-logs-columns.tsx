@@ -75,8 +75,7 @@ import {
 import type { LogOtherData } from '../../types'
 import { DetailsDialog } from '../dialogs/details-dialog'
 import { LogCostDisplay } from '../log-cost-display'
-import { ModelBadge } from '../model-badge'
-import { RequestPluginLogMarker } from '../request-plugin-record'
+import { ProcessedModelBadge } from '../processed-model-badge'
 import { TimingMetricsCell, StreamTpsCell } from '../timing-metrics-cell'
 import { TokenCacheRate } from '../token-cache-rate'
 import { useUsageLogsContext } from '../usage-logs-provider'
@@ -690,20 +689,11 @@ export function useCommonLogsColumns(
           const requestPlugins = parseLogOther(log.other)?.request_plugins
 
           return (
-            <ModelBadge
+            <ProcessedModelBadge
               modelName={modelInfo.name}
               actualModel={modelInfo.actualModel}
               responseModel={modelInfo.responseModel}
-              afterBadge={
-                requestPlugins?.length ? (
-                  <span
-                    className='order-1 inline-flex'
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <RequestPluginLogMarker items={requestPlugins} />
-                  </span>
-                ) : undefined
-              }
+              requestPlugins={requestPlugins}
             />
           )
         },
