@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact [REDACTED]
 */
+import { isResponseModelMismatch } from '../lib/response-model'
 import type { LogOtherData, RequestPluginRecordItem } from '../types'
 import { ModelBadge } from './model-badge'
 import { RequestPluginLogMarker } from './request-plugin-record'
@@ -28,9 +29,9 @@ interface ProcessedModelBadgeProps {
 }
 
 /**
- * Places the request-processing mark at the right edge of the model column.
- * The upstream ModelBadge keeps the mapped-route icon next to the model name;
- * this fork wrapper only stretches the cell content and pushes the mark over.
+ * Keeps the request-processing mark beside the model badge instead of pushing
+ * it to the far right. A minimum badge width and a reserved route-icon slot
+ * keep the marks aligned across rows with different model names and warnings.
  */
 export function ProcessedModelBadge(props: ProcessedModelBadgeProps) {
   if (!props.requestPlugins?.length) {
@@ -43,21 +44,26 @@ export function ProcessedModelBadge(props: ProcessedModelBadgeProps) {
     )
   }
 
+  const mismatch = isResponseModelMismatch(props.responseModel)
+  const hasRouteIcon = !mismatch && Boolean(props.actualModel)
+
   return (
-    <div className='w-full min-w-0 [&_button]:w-full [&>div]:w-full'>
-      <ModelBadge
-        modelName={props.modelName}
-        actualModel={props.actualModel}
-        responseModel={props.responseModel}
-        afterBadge={
-          <span
-            className='order-1 ml-auto inline-flex'
-            onClick={(event) => event.stopPropagation()}
-          >
-            <RequestPluginLogMarker items={props.requestPlugins} />
-          </span>
-        }
-      />
-    </div>
+    <ModelBadge
+      className='min-w-[8rem]'
+      modelName={props.modelName}
+      actualModel={props.actualModel}
+      responseModel={props.responseModel}
+      afterBadge={
+        <span
+          className='order-1 inline-flex items-center gap-1'
+          onClick={(event) => event.stopPropagation()}
+        >
+          {!hasRouteIcon && (
+            <span className='size-3 shrink-0' aria-hidden='true' />
+          )}
+          <RequestPluginLogMarker items={props.requestPlugins} />
+        </span>
+      }
+    />
   )
 }

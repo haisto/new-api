@@ -31,7 +31,7 @@ const requestPlugins: RequestPluginRecordItem[] = [
   },
 ]
 
-it('keeps the route icon beside the model while right-aligning the processed mark', () => {
+it('keeps the route icon beside the model and reserves the route slot before the processed mark', () => {
   const { container } = render(
     <ProcessedModelBadge
       modelName='requested-model'
@@ -42,14 +42,20 @@ it('keeps the route icon beside the model while right-aligning the processed mar
 
   const processed = screen.getByText('Processed')
   expect(processed).toBeVisible()
-  const processedSlot = processed.closest('.ml-auto')
+  const processedSlot = processed.closest('.order-1')
   expect(processedSlot).not.toBeNull()
-  const routeIcon = container.querySelector('svg')
+  const routeIcon = container.querySelector('svg.lucide-route')
   expect(routeIcon).not.toBeNull()
-  expect(processedSlot).not.toContainElement(routeIcon)
+  expect(processedSlot?.contains(routeIcon)).toBe(false)
+  expect(
+    processedSlot?.querySelector('.size-3.shrink-0[aria-hidden="true"]')
+  ).toBeNull()
+  expect(container.querySelector('[data-slot="status-badge"]')).toHaveClass(
+    'min-w-[8rem]'
+  )
 })
 
-it('keeps the processed mark right-aligned when a response model warning shows', () => {
+it('reserves the route slot when a response model warning shows', () => {
   render(
     <ProcessedModelBadge
       modelName='requested-model'
@@ -66,10 +72,14 @@ it('keeps the processed mark right-aligned when a response model warning shows',
   const processed = screen.getByText('Processed')
   expect(processed).toBeVisible()
   expect(screen.getByText('Response model: unexpected-model')).toBeVisible()
-  expect(processed.closest('.ml-auto')).not.toBeNull()
+  expect(
+    processed
+      .closest('.order-1')
+      ?.querySelector('.size-3.shrink-0[aria-hidden="true"]')
+  ).not.toBeNull()
 })
 
-it('right-aligns the processed mark when the model has no details', () => {
+it('reserves the route slot when the model has no details', () => {
   render(
     <ProcessedModelBadge
       modelName='requested-model'
@@ -77,5 +87,10 @@ it('right-aligns the processed mark when the model has no details', () => {
     />
   )
 
-  expect(screen.getByText('Processed').closest('.ml-auto')).not.toBeNull()
+  expect(
+    screen
+      .getByText('Processed')
+      .closest('.order-1')
+      ?.querySelector('.size-3.shrink-0[aria-hidden="true"]')
+  ).not.toBeNull()
 })
