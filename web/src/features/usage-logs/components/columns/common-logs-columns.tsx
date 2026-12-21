@@ -367,7 +367,7 @@ export function useCommonLogsColumns(
           const config = getLogTypeConfig(log.type, parseLogOther(log.other))
 
           return (
-            <div className='flex min-w-0 flex-col gap-0.5'>
+            <div className='flex min-w-0 flex-col gap-0.5 pe-1.5'>
               <span className='truncate font-mono text-xs tabular-nums'>
                 {formatTimestampToDate(timestamp)}
               </span>
@@ -433,7 +433,7 @@ export function useCommonLogsColumns(
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <div className='flex max-w-[160px] flex-col gap-0.5' />
+                      <div className='flex max-w-[160px] flex-col gap-0.5 pe-1.5' />
                     }
                   >
                     <div className='relative inline-flex w-fit items-center gap-1'>
@@ -716,6 +716,7 @@ export function useCommonLogsColumns(
 
           return (
             <StreamTpsCell
+              className='pe-1.5'
               isStream={log.is_stream}
               isTask={other?.is_task === true}
               isSyncTask={other?.task_sync === true}
@@ -750,7 +751,7 @@ export function useCommonLogsColumns(
             : other?.cache_creation_tokens || 0
 
           return (
-            <div className='flex flex-col gap-0.5'>
+            <div className='flex flex-col gap-0.5 pe-1.5'>
               <span className='font-mono text-xs font-medium tabular-nums'>
                 {promptTokens.toLocaleString()} /{' '}
                 {completionTokens.toLocaleString()}
