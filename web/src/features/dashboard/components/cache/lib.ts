@@ -16,7 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact [REDACTED]
 */
+import { formatCompactNumber, formatNumber } from '@/lib/format'
+
 import type { ChannelModelCacheStat } from './types'
+
+const MAX_INLINE_TOKEN_CHARS = 7
 
 export interface ChannelCacheGroup {
   channelId: number
@@ -37,6 +41,18 @@ export interface OverallCacheStats {
   cachedRequests: number
   tokenHitRatePct: number
   requestHitRatePct: number
+}
+
+export function formatTokenCount(
+  value: number,
+  locale: Intl.LocalesArgument
+): { display: string; full: string } {
+  const full = formatNumber(value, locale)
+  const display =
+    full.length > MAX_INLINE_TOKEN_CHARS
+      ? formatCompactNumber(value, locale)
+      : full
+  return { display, full }
 }
 
 export function calculateCacheHitRatePct(part: number, total: number): number {

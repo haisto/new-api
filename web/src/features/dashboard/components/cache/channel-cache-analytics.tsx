@@ -50,6 +50,7 @@ import { getChannelModelCacheStats } from './api'
 import {
   aggregateChannelCacheStats,
   calculateOverallCacheStats,
+  formatTokenCount,
   type ChannelCacheGroup,
 } from './lib'
 
@@ -59,6 +60,14 @@ interface ChannelCacheAnalyticsProps {
 
 function formatRate(rate: number) {
   return `${rate.toFixed(1)}%`
+}
+
+function formatTokenPair(
+  part: number,
+  total: number,
+  locale: Intl.LocalesArgument
+) {
+  return `${formatTokenCount(part, locale).display} / ${formatTokenCount(total, locale).display}`
 }
 
 function getRateToneClass(rate: number) {
@@ -99,7 +108,7 @@ function RateCell(props: {
 export function ChannelCacheAnalytics(props: ChannelCacheAnalyticsProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const [collapsedChannels, setCollapsedChannels] = useState<Set<number>>(
+  const [expandedChannels, setExpandedChannels] = useState<Set<number>>(
     () => new Set()
   )
 
@@ -141,7 +150,7 @@ export function ChannelCacheAnalytics(props: ChannelCacheAnalyticsProps) {
   const overall = useMemo(() => calculateOverallCacheStats(rows), [rows])
 
   const toggleChannel = (channelId: number) => {
-    setCollapsedChannels((previous) => {
+    setExpandedChannels((previous) => {
       const next = new Set(previous)
       if (next.has(channelId)) {
         next.delete(channelId)
@@ -172,7 +181,7 @@ export function ChannelCacheAnalytics(props: ChannelCacheAnalyticsProps) {
       key: 'token',
       title: t('Token hit rate'),
       value: formatRate(overall.tokenHitRatePct),
-      desc: `${formatNumber(overall.cacheTokens, locale)} / ${formatNumber(overall.promptTokens, locale)}`,
+      desc: formatTokenPair(overall.cacheTokens, overall.promptTokens, locale),
       icon: PieChart,
       tone: 'info',
     },
@@ -195,7 +204,7 @@ export function ChannelCacheAnalytics(props: ChannelCacheAnalyticsProps) {
     {
       key: 'cache',
       title: t('Cache Read'),
-      value: formatNumber(overall.cacheTokens, locale),
+      value: formatTokenCount(overall.cacheTokens, locale).display,
       desc: t('{{count}} channels', { count: groups.length }),
       icon: Database,
       tone: 'chart-4',
@@ -403,7 +412,7 @@ export function ChannelCacheAnalytics(props: ChannelCacheAnalyticsProps) {
             </TableHeader>
             <TableBody>
               {groups.map((group) => {
-                const collapsed = collapsedChannels.has(group.channelId)
+                const collapsed = !expandedChannels.has(group.channelId)
                 return (
                   <ChannelRows
                     key={group.channelId}
@@ -421,6 +430,11 @@ export function ChannelCacheAnalytics(props: ChannelCacheAnalyticsProps) {
       </div>
     </div>
   )
+}
+
+function TokenCount(props: { value: number; locale: Intl.LocalesArgument }) {
+  const formatted = formatTokenCount(props.value, props.locale)
+  return <span title={formatted.full}>{formatted.display}</span>
 }
 
 function ChannelRows(props: {
@@ -461,7 +475,11 @@ function ChannelRows(props: {
         <TableCell className='text-right'>
           <RateCell
             rate={group.tokenHitRatePct}
-            secondary={`${formatNumber(group.cacheTokens, locale)} / ${formatNumber(group.promptTokens, locale)}`}
+            secondary={formatTokenPair(
+              group.cacheTokens,
+              group.promptTokens,
+              locale
+            )}
             colored
           />
         </TableCell>
@@ -478,10 +496,10 @@ function ChannelRows(props: {
           {formatNumber(group.requests, locale)}
         </TableCell>
         <TableCell className='text-right font-mono text-xs font-semibold tabular-nums'>
-          {formatNumber(group.promptTokens, locale)}
+          <TokenCount value={group.promptTokens} locale={locale} />
         </TableCell>
         <TableCell className='text-right font-mono text-xs font-semibold tabular-nums'>
-          {formatNumber(group.cacheTokens, locale)}
+          <TokenCount value={group.cacheTokens} locale={locale} />
         </TableCell>
       </TableRow>
       {!collapsed &&
@@ -500,7 +518,11 @@ function ChannelRows(props: {
             <TableCell className='text-right'>
               <RateCell
                 rate={model.token_hit_rate_pct}
-                secondary={`${formatNumber(model.cache_tokens, locale)} / ${formatNumber(model.prompt_tokens, locale)}`}
+                secondary={formatTokenPair(
+                  model.cache_tokens,
+                  model.prompt_tokens,
+                  locale
+                )}
                 colored
               />
             </TableCell>
@@ -517,10 +539,10 @@ function ChannelRows(props: {
               {formatNumber(model.requests, locale)}
             </TableCell>
             <TableCell className='text-right font-mono text-xs font-semibold tabular-nums'>
-              {formatNumber(model.prompt_tokens, locale)}
+              <TokenCount value={model.prompt_tokens} locale={locale} />
             </TableCell>
             <TableCell className='text-right font-mono text-xs font-semibold tabular-nums'>
-              {formatNumber(model.cache_tokens, locale)}
+              <TokenCount value={model.cache_tokens} locale={locale} />
             </TableCell>
           </TableRow>
         ))}
