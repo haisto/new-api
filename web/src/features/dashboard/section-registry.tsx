@@ -35,6 +35,12 @@ const DASHBOARD_SECTIONS = [
     build: () => null,
   },
   {
+    id: 'cache',
+    titleKey: 'Cache Analytics',
+    build: () => null,
+    adminOnly: true,
+  },
+  {
     id: 'flow',
     titleKey: 'Flow',
     build: () => null,
@@ -49,7 +55,7 @@ const DASHBOARD_SECTIONS = [
 
 export type DashboardSectionId = (typeof DASHBOARD_SECTIONS)[number]['id']
 
-const ADMIN_ONLY_SECTIONS = new Set<string>(['users'])
+const ADMIN_ONLY_SECTIONS = new Set<string>(['cache', 'users'])
 
 const dashboardRegistry = createSectionRegistry<
   DashboardSectionId,

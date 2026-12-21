@@ -7842,6 +7842,21 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Cache Analytics": "Cache Analytics",
+    "Token hit rate": "Token hit rate",
+    "Request hit rate": "Request hit rate",
+    "Cache Filters": "Cache Filters",
+    "Filter the cache analytics view by time range and user.": "Filter the cache analytics view by time range and user.",
+    "No channel": "No channel",
+    "Deleted channel #{{id}}": "Deleted channel #{{id}}",
+    "Only consume logs with prompt_tokens > 0": "Only consume logs with prompt_tokens > 0",
+    "{{count}} channels": "{{count}} channels",
+    "{{channels}} channels · {{models}} model combinations": "{{channels}} channels · {{models}} model combinations",
+    "Channel cache rate comparison": "Channel cache rate comparison",
+    "Sorted by Token hit rate": "Sorted by Token hit rate",
+    "Channel cache details": "Channel cache details",
+    "Channel / Upstream model": "Channel / Upstream model",
+    "{{cached}} / {{total}} requests": "{{cached}} / {{total}} requests"
   }
 }

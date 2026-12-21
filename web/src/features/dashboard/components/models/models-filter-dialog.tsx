@@ -57,6 +57,7 @@ interface ModelsFilterProps {
   onReset: () => void
   titleKey?: string
   descriptionKey?: string
+  showTimeGranularity?: boolean
 }
 
 /**
@@ -189,36 +190,40 @@ export function ModelsFilter(props: ModelsFilterProps) {
             </div>
           </div>
 
-          <SectionDivider label={t('Chart Settings')} />
+          {props.showTimeGranularity !== false && (
+            <>
+              <SectionDivider label={t('Chart Settings')} />
 
-          <div className='grid gap-2'>
-            <Label htmlFor='time_granularity'>{t('Time Granularity')}</Label>
-            <Select
-              items={[
-                ...TIME_GRANULARITY_OPTIONS.map((option) => ({
-                  value: option.value,
-                  label: t(option.label),
-                })),
-              ]}
-              value={filters.time_granularity}
-              onValueChange={(value) =>
-                handleChange('time_granularity', value as TimeGranularity)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder={t('Select time granularity')} />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {TIME_GRANULARITY_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {t(option.label)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
+              <div className='grid gap-2'>
+                <Label htmlFor='time_granularity'>
+                  {t('Time Granularity')}
+                </Label>
+                <Select
+                  items={TIME_GRANULARITY_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: t(option.label),
+                  }))}
+                  value={filters.time_granularity}
+                  onValueChange={(value) =>
+                    handleChange('time_granularity', value as TimeGranularity)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder={t('Select time granularity')} />
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {TIME_GRANULARITY_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {t(option.label)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          )}
 
           {/* Admin-only fields */}
           {isAdmin && (

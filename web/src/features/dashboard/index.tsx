@@ -103,6 +103,12 @@ const LazyPerformanceOverview = lazy(() =>
   }))
 )
 
+const LazyChannelCacheAnalytics = lazy(() =>
+  import('./components/cache/channel-cache-analytics').then((m) => ({
+    default: m.ChannelCacheAnalytics,
+  }))
+)
+
 const LazyUserCharts = lazy(() =>
   import('./components/users/user-charts').then((m) => ({
     default: m.UserCharts,
@@ -188,6 +194,9 @@ const SECTION_META: Record<DashboardSectionId, { titleKey: string }> = {
   models: {
     titleKey: 'Model Call Analytics',
   },
+  cache: {
+    titleKey: 'Cache Analytics',
+  },
   flow: {
     titleKey: 'Flow',
   },
@@ -253,7 +262,9 @@ export function Dashboard() {
   const visibleSections = useMemo(
     () =>
       DASHBOARD_SECTION_IDS.filter(
-        (section) => section !== 'overview' && (section !== 'users' || isAdmin)
+        (section) =>
+          section !== 'overview' &&
+          ((section !== 'cache' && section !== 'users') || isAdmin)
       ),
     [isAdmin]
   )
@@ -282,6 +293,18 @@ export function Dashboard() {
           onReset={handleResetFilters}
         />
       </>
+    ) : null
+  const cacheActions =
+    activeSection === 'cache' ? (
+      <ModelsFilter
+        preferences={chartPreferences}
+        currentFilters={modelFilters}
+        onFilterChange={handleFilterChange}
+        onReset={handleResetFilters}
+        titleKey='Cache Filters'
+        descriptionKey='Filter the cache analytics view by time range and user.'
+        showTimeGranularity={false}
+      />
     ) : null
   const flowActions =
     activeSection === 'flow' ? (
@@ -320,7 +343,7 @@ export function Dashboard() {
         />
       </>
     ) : null
-  const sectionActions = modelActions ?? flowActions
+  const sectionActions = modelActions ?? cacheActions ?? flowActions
 
   if (activeSection === 'overview') {
     return <OverviewDashboard />
@@ -395,6 +418,13 @@ export function Dashboard() {
                 </Suspense>
               </FadeIn>
             </>
+          )}
+          {activeSection === 'cache' && (
+            <FadeIn>
+              <Suspense fallback={<ModelChartsFallback />}>
+                <LazyChannelCacheAnalytics filters={modelFilters} />
+              </Suspense>
+            </FadeIn>
           )}
           {activeSection === 'users' && (
             <FadeIn>

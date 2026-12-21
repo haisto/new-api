@@ -7842,6 +7842,21 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Cache Analytics": "Аналитика кэша",
+    "Token hit rate": "Доля попаданий токенов",
+    "Request hit rate": "Доля успешных запросов",
+    "Cache Filters": "Фильтры кэша",
+    "Filter the cache analytics view by time range and user.": "Фильтровать аналитику кэша по периоду и пользователю.",
+    "No channel": "Нет канала",
+    "Deleted channel #{{id}}": "Удалённый канал #{{id}}",
+    "Only consume logs with prompt_tokens > 0": "Только журналы потребления с prompt_tokens > 0",
+    "{{count}} channels": "{{count}} каналов",
+    "{{channels}} channels · {{models}} model combinations": "{{channels}} каналов · {{models}} комбинаций моделей",
+    "Channel cache rate comparison": "Сравнение кэша по каналам",
+    "Sorted by Token hit rate": "Сортировка по доле попаданий токенов",
+    "Channel cache details": "Детализация кэша по каналам",
+    "Channel / Upstream model": "Канал / Внешняя модель",
+    "{{cached}} / {{total}} requests": "{{cached}} / {{total}} запросов"
   }
 }

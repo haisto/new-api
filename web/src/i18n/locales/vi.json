@@ -7842,6 +7842,21 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Cache Analytics": "Phân tích bộ nhớ đệm",
+    "Token hit rate": "Tỷ lệ trúng token",
+    "Request hit rate": "Tỷ lệ trúng yêu cầu",
+    "Cache Filters": "Bộ lọc bộ nhớ đệm",
+    "Filter the cache analytics view by time range and user.": "Lọc chế độ xem phân tích bộ nhớ đệm theo khoảng thời gian và người dùng.",
+    "No channel": "Không có kênh",
+    "Deleted channel #{{id}}": "Kênh đã xóa #{{id}}",
+    "Only consume logs with prompt_tokens > 0": "Chỉ tính log tiêu thụ có prompt_tokens > 0",
+    "{{count}} channels": "{{count}} kênh",
+    "{{channels}} channels · {{models}} model combinations": "{{channels}} kênh · {{models}} tổ hợp mô hình",
+    "Channel cache rate comparison": "So sánh tỷ lệ bộ nhớ đệm theo kênh",
+    "Sorted by Token hit rate": "Sắp xếp theo tỷ lệ trúng token",
+    "Channel cache details": "Chi tiết bộ nhớ đệm theo kênh",
+    "Channel / Upstream model": "Kênh / Mô hình thượng nguồn",
+    "{{cached}} / {{total}} requests": "{{cached}} / {{total}} yêu cầu"
   }
 }

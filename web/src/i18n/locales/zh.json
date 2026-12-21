@@ -7842,6 +7842,21 @@
     "Zhipu": "智谱",
     "Zhipu GLM": "智谱GLM",
     "Zhipu V4": "智谱 V4",
-    "Zoom": "缩放"
+    "Zoom": "缩放",
+    "Cache Analytics": "缓存分析",
+    "Token hit rate": "Token 命中率",
+    "Request hit rate": "请求命中率",
+    "Cache Filters": "缓存筛选",
+    "Filter the cache analytics view by time range and user.": "按时间范围和用户筛选缓存分析视图。",
+    "No channel": "无渠道",
+    "Deleted channel #{{id}}": "已删除渠道 #{{id}}",
+    "Only consume logs with prompt_tokens > 0": "仅统计 prompt_tokens > 0 的消费日志",
+    "{{count}} channels": "{{count}} 个渠道",
+    "{{channels}} channels · {{models}} model combinations": "{{channels}} 个渠道 · {{models}} 个模型组合",
+    "Channel cache rate comparison": "渠道缓存率对比",
+    "Sorted by Token hit rate": "按 Token 命中率排序",
+    "Channel cache details": "渠道聚合明细",
+    "Channel / Upstream model": "渠道 / 上游模型",
+    "{{cached}} / {{total}} requests": "{{cached}} / {{total}} 请求"
   }
 }
