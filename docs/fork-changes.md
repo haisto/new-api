@@ -140,6 +140,23 @@
 
 主要文件：`web/src/features/dashboard/components/models/cache-hit-rate.tsx`、`web/src/features/dashboard/components/models/log-stat-cards.tsx`、`web/src/features/usage-logs/components/token-cache-rate.tsx`
 
+## 9. Dashboard 渠道模型缓存率
+
+目标：Dashboard 新增管理员可见的「缓存分析」分区 Tab，按渠道聚合展示各上游模型的缓存命中率。
+
+需求与约束：
+
+- 新增分区 `/dashboard/cache`，仅管理员可见；普通用户不显示入口。
+- 后端新增 `GET /api/data/cache-stats`（AdminAuth），基于消费日志按 `channel_id + upstream_model` 聚合，返回请求数、输入 Tokens、缓存读取、请求命中数、Token 命中率、请求命中率；命中率限制在 `0%～100%`。
+- 支持 Dashboard 时间范围与用户名筛选，时间范围受日志最大范围限制；缓存分析筛选器隐藏不参与聚合的时间粒度选项。`other` JSON 按 SQLite/MySQL/PostgreSQL/ClickHouse 方言提取，渠道名从主库/渠道缓存补齐，已删除渠道由前端 i18n 兜底。
+- 前端按渠道聚合：总览指标、渠道横向条形图、渠道分组可折叠明细表；复用现有筛选器、Table、IconBadge、数字格式化与 i18n。
+- 遵循 `upstream-merge-friendly`：后端新增 fork 自有 model/controller 文件，路由单行接入；前端新增 `components/cache/` 自有目录，上游 dashboard 文件仅保留最小 section 注册、懒加载与筛选器接入。
+- 回归测试使用 SQLite 内存库验证查询、筛选、命中率截断与渠道聚合；前端验证聚合、折叠展开与已删除渠道兜底。
+
+对应提交：当前工作区未提交
+
+主要文件：`model/channel_model_cache_stats.go`、`controller/cache_analytics.go`、`web/src/features/dashboard/components/cache/`、`web/src/features/dashboard/index.tsx`、`web/src/features/dashboard/section-registry.tsx`
+
 ## 当前基线
 
 - 当前分支基于 upstream/main `bd900c868`
