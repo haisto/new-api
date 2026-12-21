@@ -149,7 +149,7 @@
 - 新增分区 `/dashboard/cache`，仅管理员可见；普通用户不显示入口。
 - 后端新增 `GET /api/data/cache-stats`（AdminAuth），基于消费日志按 `channel_id + upstream_model` 聚合，返回请求数、输入 Tokens、缓存读取、请求命中数、Token 命中率、请求命中率；命中率限制在 `0%～100%`。
 - 支持 Dashboard 时间范围与用户名筛选，时间范围受日志最大范围限制；缓存分析筛选器隐藏不参与聚合的时间粒度选项。`other` JSON 按 SQLite/MySQL/PostgreSQL/ClickHouse 方言提取，渠道名从主库/渠道缓存补齐，已删除渠道由前端 i18n 兜底。
-- 前端按渠道聚合：总览指标、渠道横向条形图、渠道分组可折叠明细表；复用现有筛选器、Table、IconBadge、数字格式化与 i18n。
+- 前端按渠道聚合：总览指标、渠道横向条形图、渠道分组可折叠明细表（默认折叠）；复用现有筛选器、Table、IconBadge、数字格式化与 i18n。
 - 遵循 `upstream-merge-friendly`：后端新增 fork 自有 model/controller 文件，路由单行接入；前端新增 `components/cache/` 自有目录，上游 dashboard 文件仅保留最小 section 注册、懒加载与筛选器接入。
 - 回归测试使用 SQLite 内存库验证查询、筛选、命中率截断与渠道聚合；前端验证聚合、折叠展开与已删除渠道兜底。
 
