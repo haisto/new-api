@@ -1416,3 +1416,20 @@ func TestContentModerationImagesAndDocuments(t *testing.T) {
 	assert.Equal(t, "moderation.flagged", result.Rejected.Code)
 	assert.Equal(t, []string{`[{"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgo="}}]`}, inputs)
 }
+
+func TestReasoningContentFixPlugin(t *testing.T) {
+	const body = `{"model":"gpt-4o","messages":[{"role":"user","content":"hi"},{"role":"assistant","tool_calls":[{"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{}"}}]},{"role":"assistant","reasoning":"from reasoning","tool_calls":[{"id":"call_2"}]},{"role":"assistant","provider_specific_fields":{"reasoning_content":"from provider"},"tool_calls":[{"id":"call_3"}]},{"role":"assistant","content":"plain reply"},{"role":"assistant","reasoning_content":"already present","tool_calls":[{"id":"call_4"}]}]}`
+	for _, stage := range []string{"ingress", "outbound"} {
+		t.Run(stage, func(t *testing.T) {
+			result := runRequestPlugin(t, "deepseek-reasoning-fix", stage, `{}`, jsplugin.TransformRequest{Body: json.RawMessage(body)})
+			require.Equal(t, "continue", result.Action)
+			patched, _ := applyEffects(t, body, result)
+			assert.Equal(t, " ", gjson.Get(patched, "messages.1.reasoning_content").String())
+			assert.Equal(t, "from reasoning", gjson.Get(patched, "messages.2.reasoning_content").String())
+			assert.Equal(t, "from provider", gjson.Get(patched, "messages.3.reasoning_content").String())
+			assert.False(t, gjson.Get(patched, "messages.4.reasoning_content").Exists())
+			assert.Equal(t, "already present", gjson.Get(patched, "messages.5.reasoning_content").String())
+			assert.Equal(t, []jsplugin.TransformFinding{{Rule: "deepseek.reasoning_content_filled", Category: "reasoning_content", Count: 3}}, result.Findings)
+		})
+	}
+}
