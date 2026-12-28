@@ -3355,6 +3355,7 @@
     "Incidents": "Инциденты",
     "Include {{price}}": "Включить {{price}}",
     "Include at least one price variable.": "Включите хотя бы одну ценовую переменную.",
+    "Include Current User": "Включить текущего пользователя",
     "Include Group": "Включить группу",
     "Include Model": "Включить модель",
     "Include name": "Включить название",

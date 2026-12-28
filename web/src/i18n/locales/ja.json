@@ -3355,6 +3355,7 @@
     "Incidents": "インシデント",
     "Include {{price}}": "{{price}}を有効化",
     "Include at least one price variable.": "料金変数を1つ以上有効にしてください。",
+    "Include Current User": "現在のユーザーを含む",
     "Include Group": "グループを含む",
     "Include Model": "モデルを含む",
     "Include name": "名前を含める",

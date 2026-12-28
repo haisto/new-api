@@ -3355,6 +3355,7 @@
     "Incidents": "Sự cố",
     "Include {{price}}": "Bật {{price}}",
     "Include at least one price variable.": "Bật ít nhất một biến giá.",
+    "Include Current User": "Bao gồm người dùng hiện tại",
     "Include Group": "Bao gồm nhóm",
     "Include Model": "Bao gồm mô hình",
     "Include name": "Bao gồm tên",

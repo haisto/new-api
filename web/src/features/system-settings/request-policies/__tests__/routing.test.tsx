@@ -236,6 +236,25 @@ it('editing a rule and retries saves one draft without dropping transforms or ex
   })
 })
 
+it('adds the current user ID to the rule scope when Include Current User is enabled', async () => {
+  show()
+  await screen.findByRole('table')
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Rule' }))
+  const dialog = screen.getByRole('dialog')
+  const includeUser = within(dialog).getByRole('switch', {
+    name: 'Include Current User',
+  })
+  expect(includeUser).not.toBeChecked()
+  await userEvent.click(includeUser)
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  const row = screen.getByRole('row', { name: /Session rule.*X-Session/ })
+  expect(within(row).getByText('User')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+  const saved = JSON.parse(currentOptions['channel_affinity_setting.rules'])[0]
+  expect(saved.include_user_id).toBe(true)
+})
+
 it('keeps binding options available for rule overrides regardless of the global default', async () => {
   show()
   const children = await screen.findByRole('group', {

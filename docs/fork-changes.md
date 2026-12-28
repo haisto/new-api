@@ -157,6 +157,22 @@
 
 主要文件：`model/channel_model_cache_stats.go`、`controller/cache_analytics.go`、`web/src/features/dashboard/components/cache/`、`web/src/features/dashboard/index.tsx`、`web/src/features/dashboard/section-registry.tsx`
 
+## 10. 渠道亲和规则按当前用户隔离
+
+目标：会话亲和规则支持选择「包含当前用户」，按请求用户 ID 隔离同一亲和键对应的渠道缓存。
+
+需求与约束：
+
+- `ChannelAffinityRule` 新增 `include_user_id`（JSON 字段同名），默认关闭，兼容旧规则与原有缓存键前缀。
+- 仅当 `include_user_id=true` 且当前请求上下文 userID > 0 时，在亲和缓存键后缀中加入 userID；关闭或缺失 userID 时缓存键保持原格式。
+- 规则编辑器新增「包含当前用户 / Include Current User」开关，规则列表 Scope 增加 User 标记；补齐 7 个语言包文案。
+- 缓存统计解析兼容可选 userID 段；新增后端 userID 隔离/缓存统计测试与前端开关回归测试。
+- 遵循 `upstream-merge-friendly`：新增用户范围测试放在独立测试文件，上游文件只保留必要局部接入，不修改已有开关的无关属性。
+
+对应提交：当前工作区未提交
+
+主要文件：`setting/operation_setting/channel_affinity_setting.go`、`service/channel_affinity.go`、`service/channel_affinity_user_scope_test.go`、`web/src/features/system-settings/general/channel-affinity/`、`web/src/i18n/locales/`
+
 ## 当前基线
 
 - 当前分支基于 upstream/main `bd900c868`

@@ -28,6 +28,7 @@ type ChannelAffinityRule struct {
 	IncludeUsingGroup bool `json:"include_using_group"`
 	IncludeModelName  bool `json:"include_model_name"`
 	IncludeRuleName   bool `json:"include_rule_name"`
+	IncludeUserID     bool `json:"include_user_id"`
 }
 
 type ChannelAffinitySetting struct {

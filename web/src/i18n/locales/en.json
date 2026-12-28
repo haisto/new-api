@@ -3355,6 +3355,7 @@
     "Incidents": "Incidents",
     "Include {{price}}": "Include {{price}}",
     "Include at least one price variable.": "Include at least one price variable.",
+    "Include Current User": "Include Current User",
     "Include Group": "Include Group",
     "Include Model": "Include Model",
     "Include name": "Include name",

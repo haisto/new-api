@@ -3355,6 +3355,7 @@
     "Incidents": "Incidents",
     "Include {{price}}": "Activer {{price}}",
     "Include at least one price variable.": "Activez au moins une variable de prix.",
+    "Include Current User": "Inclure l'utilisateur actuel",
     "Include Group": "Inclure le groupe",
     "Include Model": "Inclure le modèle",
     "Include name": "Inclure le nom",

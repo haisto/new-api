@@ -11,6 +11,7 @@ import (
 	"github.com/MoeForge/moego/ojson"
 	"github.com/MoeForge/moego/regexp"
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/cachex"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -184,6 +185,8 @@ func GetChannelAffinityCacheStats() ChannelAffinityCacheStats {
 				continue
 			}
 		}
+		// include_user_id adds one segment only when the request has a user ID,
+		// so it does not raise the minimum part count used to classify the key.
 		byRuleName[ruleName]++
 	}
 
@@ -346,8 +349,8 @@ func extractChannelAffinityValue(c *gin.Context, src operation_setting.ChannelAf
 	}
 }
 
-func buildChannelAffinityCacheKeySuffix(rule operation_setting.ChannelAffinityRule, modelName string, usingGroup string, affinityValue string) string {
-	parts := make([]string, 0, 4)
+func buildChannelAffinityCacheKeySuffix(rule operation_setting.ChannelAffinityRule, modelName string, usingGroup string, userID int, affinityValue string) string {
+	parts := make([]string, 0, 5)
 	if rule.IncludeRuleName && rule.Name != "" {
 		parts = append(parts, rule.Name)
 	}
@@ -356,6 +359,9 @@ func buildChannelAffinityCacheKeySuffix(rule operation_setting.ChannelAffinityRu
 	}
 	if rule.IncludeUsingGroup && usingGroup != "" {
 		parts = append(parts, usingGroup)
+	}
+	if rule.IncludeUserID && userID > 0 {
+		parts = append(parts, strconv.Itoa(userID))
 	}
 	parts = append(parts, affinityValue)
 	return strings.Join(parts, ":")
@@ -568,8 +574,12 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		path = c.Request.URL.Path
 	}
 	userAgent := ""
-	if c != nil && c.Request != nil {
-		userAgent = c.Request.UserAgent()
+	userID := 0
+	if c != nil {
+		userID = common.GetContextKeyInt(c, constant.ContextKeyUserId)
+		if c.Request != nil {
+			userAgent = c.Request.UserAgent()
+		}
 	}
 
 	for _, rule := range setting.Rules {
@@ -602,7 +612,7 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		if ttlSeconds <= 0 {
 			ttlSeconds = setting.DefaultTTLSeconds
 		}
-		cacheKeySuffix := buildChannelAffinityCacheKeySuffix(rule, modelName, usingGroup, affinityValue)
+		cacheKeySuffix := buildChannelAffinityCacheKeySuffix(rule, modelName, usingGroup, userID, affinityValue)
 		cacheKeyFull := channelAffinityCacheNamespace + ":" + cacheKeySuffix
 		state.SessionMode, state.SessionModeSource = EffectiveSessionMode(setting, rule)
 		state.RuleName = rule.Name
