@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/relay/channel"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
@@ -16,7 +17,6 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
-	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/samber/lo"
 
@@ -75,10 +75,10 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 	}
 	adaptor.Init(info)
 
-	passThroughGlobal := model_setting.GetGlobalSettings().PassThroughRequestEnabled
+	usePassThrough := info.UsePassThroughBody()
 	if info.RelayMode == relayconstant.RelayModeChatCompletions &&
-		!passThroughGlobal &&
-		!info.ChannelSetting.PassThroughBodyEnabled &&
+		!usePassThrough &&
+		!info.RouteDisablesPassThrough &&
 		service.ShouldChatCompletionsUseResponsesGlobal(info.ChannelId, info.ChannelType, info.OriginModelName) {
 		applySystemPromptIfNeeded(c, info, request)
 		usage, newApiErr := textRequestViaResponses(c, info, adaptor, request)
@@ -100,7 +100,7 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 	statusCodeMappingStr := c.GetString("status_code_mapping")
 	send := func() (*http.Response, *types.NewAPIError, string) {
 		var requestBody io.Reader
-		if passThroughGlobal || info.ChannelSetting.PassThroughBodyEnabled {
+		if usePassThrough {
 			storage, err := common.GetBodyStorage(c)
 			if err != nil {
 				return nil, types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry()), ""
@@ -132,7 +132,7 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 			}
 
 			// remove disabled fields for OpenAI API
-			jsonData, err = relaycommon.RemoveDisabledFields(jsonData, info.ChannelOtherSettings, info.ChannelSetting.PassThroughBodyEnabled)
+			jsonData, err = relaycommon.RemoveDisabledFieldsForAttempt(jsonData, info)
 			if err != nil {
 				return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry()), ""
 			}
@@ -148,7 +148,7 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 					return nil, newAPIErrorFromParamOverride(err), ""
 				}
 			}
-			if apiErr = requestplugin.Egress(c, info, jsonData); apiErr != nil {
+			if jsonData, apiErr = finalizeTextRequest(c, info, adaptor, jsonData); apiErr != nil {
 				return nil, apiErr, ""
 			}
 
@@ -202,13 +202,51 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 		return newApiErr
 	}
 
-	var containAudioTokens = usage.(*dto.Usage).CompletionTokenDetails.AudioTokens > 0 || usage.(*dto.Usage).PromptTokensDetails.AudioTokens > 0
-	var containsAudioRatios = ratio_setting.ContainsAudioRatio(info.OriginModelName) || ratio_setting.ContainsAudioCompletionRatio(info.OriginModelName)
-
-	if containAudioTokens && containsAudioRatios {
-		service.PostAudioConsumeQuota(c, info, usage.(*dto.Usage), nil)
-	} else {
-		service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
-	}
+	consumeChatQuota(c, info, usage.(*dto.Usage))
 	return nil
+}
+
+// doTextRequest handles a single upstream attempt for the standard text
+// handlers. Only transport and protocol errors participate in retries.
+func doTextRequest(c *gin.Context, info *relaycommon.RelayInfo, adaptor channel.Adaptor, body io.Reader) (*dto.Usage, *types.NewAPIError) {
+	raw, err := adaptor.DoRequest(c, info, body)
+	if err != nil {
+		if info.RelayFormat == types.RelayFormatGemini {
+			logger.LogError(c, common.LogText("Do gemini request failed: %s", err.Error()))
+		}
+		return nil, types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
+	}
+	statusCodeMapping := c.GetString("status_code_mapping")
+	// SDK-backed adaptors can handle the request entirely in DoResponse.
+	resp, _ := raw.(*http.Response)
+	if resp != nil {
+		if info.RelayMode != relayconstant.RelayModeResponses && info.RelayMode != relayconstant.RelayModeResponsesCompact {
+			info.IsStream = info.IsStream || strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream")
+		}
+		if resp.StatusCode != http.StatusOK {
+			apiErr := service.RelayErrorHandler(c.Request.Context(), resp, false)
+			service.ResetStatusCode(apiErr, statusCodeMapping)
+			return nil, apiErr
+		}
+	}
+	result, apiErr := adaptor.DoResponse(c, resp, info)
+	if apiErr == nil {
+		apiErr = WaiveEmptyStreamFailure(c, info)
+	}
+	if apiErr != nil {
+		service.ResetStatusCode(apiErr, statusCodeMapping)
+		return nil, apiErr
+	}
+	return result.(*dto.Usage), nil
+}
+
+// consumeChatQuota 只选择文本或音频计价方式。即使没有输出也要继续结算，
+// 由 service.settleUsageQuota 统一决定实际扣款并处理预扣额度。
+func consumeChatQuota(c *gin.Context, info *relaycommon.RelayInfo, usage *dto.Usage) {
+	hasAudio := usage.CompletionTokenDetails.AudioTokens > 0 || usage.PromptTokensDetails.AudioTokens > 0
+	if hasAudio && (ratio_setting.ContainsAudioRatio(info.OriginModelName) || ratio_setting.ContainsAudioCompletionRatio(info.OriginModelName)) {
+		service.PostAudioConsumeQuota(c, info, usage, nil)
+		return
+	}
+	service.PostTextConsumeQuota(c, info, usage, nil)
 }

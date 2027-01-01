@@ -13,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/cachex"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/match"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/samber/hot"
 )
@@ -178,7 +179,7 @@ func ShouldReplayReasoning(info *relaycommon.RelayInfo) bool {
 		}
 	}
 	for _, model := range candidates {
-		if model != "" && matchAnyModelPattern(setting.ModelPatterns, model) {
+		if model != "" && match.Regex.Any(model, setting.ModelPatterns) {
 			return true
 		}
 	}

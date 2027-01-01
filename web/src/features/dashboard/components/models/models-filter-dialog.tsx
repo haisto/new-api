@@ -43,7 +43,7 @@ import type {
   DashboardChartPreferences,
   DashboardFilters,
 } from '@/features/dashboard/types'
-import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
+import type { TimeGranularity } from '@/lib/time'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { QuickRangeSelector } from './quick-range-selector'
@@ -96,6 +96,12 @@ export function ModelsFilter(props: ModelsFilterProps) {
     setOpen(nextOpen)
   }
 
+  const invalidRange = Boolean(
+    filters.start_timestamp &&
+    filters.end_timestamp &&
+    filters.start_timestamp >= filters.end_timestamp
+  )
+
   const handleApply = () => {
     props.onFilterChange(
       cleanFilters(
@@ -106,13 +112,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
   }
 
   const handleReset = () => {
-    const days = props.preferences.defaultTimeRangeDays
-    const { start, end } = getRollingDateRange(days)
-    setFilters({
-      ...buildDefaultDashboardFilters(props.preferences),
-      start_timestamp: start,
-      end_timestamp: end,
-    })
+    setFilters(buildDefaultDashboardFilters(props.preferences))
     props.onReset()
     setOpen(false)
   }
@@ -148,7 +148,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
             <RotateCcw className='mr-2 h-4 w-4' />
             {t('Reset')}
           </Button>
-          <Button onClick={handleApply} type='submit'>
+          <Button disabled={invalidRange} onClick={handleApply} type='submit'>
             <Search className='mr-2 h-4 w-4' />
             {t('Apply Filters')}
           </Button>
@@ -187,6 +187,11 @@ export function ModelsFilter(props: ModelsFilterProps) {
                 }
                 placeholder={t('Select end time')}
               />
+              {invalidRange && (
+                <p role='alert' className='text-destructive text-xs'>
+                  {t('End time must be after start time')}
+                </p>
+              )}
             </div>
           </div>
 

@@ -15,7 +15,6 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
-	"github.com/QuantumNous/new-api/setting/model_setting"
 
 	"github.com/gin-gonic/gin"
 )
@@ -75,8 +74,9 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		}
 	}
 
-	if !model_setting.GetGlobalSettings().PassThroughRequestEnabled &&
-		!info.ChannelSetting.PassThroughBodyEnabled &&
+	usePassThrough := info.UsePassThroughBody()
+	if !usePassThrough &&
+		!info.RouteDisablesPassThrough &&
 		service.ShouldChatCompletionsUseResponsesGlobal(info.ChannelId, info.ChannelType, info.OriginModelName) {
 		usage, newApiErr := textRequestViaResponses(c, info, adaptor, request)
 		if newApiErr != nil {
@@ -90,7 +90,7 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 	statusCodeMappingStr := c.GetString("status_code_mapping")
 	send := func() (*http.Response, *types.NewAPIError, string) {
 		var requestBody io.Reader
-		if model_setting.GetGlobalSettings().PassThroughRequestEnabled || info.ChannelSetting.PassThroughBodyEnabled {
+		if usePassThrough {
 			storage, err := common.GetBodyStorage(c)
 			if err != nil {
 				return nil, types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry()), ""
@@ -112,7 +112,7 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 			}
 
 			// remove disabled fields for Claude API
-			jsonData, err = relaycommon.RemoveDisabledFields(jsonData, info.ChannelOtherSettings, info.ChannelSetting.PassThroughBodyEnabled)
+			jsonData, err = relaycommon.RemoveDisabledFieldsForAttempt(jsonData, info)
 			if err != nil {
 				return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry()), ""
 			}
@@ -128,7 +128,7 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 					return nil, newAPIErrorFromParamOverride(err), ""
 				}
 			}
-			if apiErr = requestplugin.Egress(c, info, jsonData); apiErr != nil {
+			if jsonData, apiErr = finalizeTextRequest(c, info, adaptor, jsonData); apiErr != nil {
 				return nil, apiErr, ""
 			}
 

@@ -55,6 +55,7 @@ export function QuickRangeSelector(props: QuickRangeSelectorProps) {
             key={preset.key}
             type='button'
             size='sm'
+            aria-pressed={selectedRange === preset.key}
             variant={selectedRange === preset.key ? 'default' : 'outline'}
             onClick={() => {
               const range = getQuickRange(preset.key)
