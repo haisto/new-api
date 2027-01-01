@@ -157,7 +157,7 @@ export function UsageBreakdown(props: UsageBreakdownProps) {
     getRowId: (row) => row.name,
   })
   return (
-    <section className='bg-card min-w-0 overflow-hidden rounded-[min(1.5rem,var(--radius)*2.5)] border'>
+    <section className='bg-card min-w-0 overflow-hidden rounded-[min(1.5rem,var(--radius)*2.5)] border [--background:var(--card)] [--table-header-bg:var(--card)]'>
       <div className='flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
         <h3 className='text-sm font-semibold'>
           {props.dimension === 'model'
@@ -177,11 +177,7 @@ export function UsageBreakdown(props: UsageBreakdownProps) {
         tableBodyClassName='[&_tr]:h-11'
         pinnedColumns={[{ columnId: 'name', side: 'left' }]}
         getColumnClassName={(id) =>
-          cn(
-            'px-4 py-2',
-            id !== 'name' && 'text-right tabular-nums',
-            id === metric && 'text-foreground bg-primary/5'
-          )
+          cn('px-4 py-2', id !== 'name' && 'text-right tabular-nums')
         }
       />
       {table.getPageCount() > 1 && (
