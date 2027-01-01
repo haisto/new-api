@@ -121,7 +121,7 @@
 - 按钮保持原有 dashboard `outline` / 选中 `default` + `ring` 样式，不套用使用日志的 `secondary` 小按钮样式。
 - 遵循 `upstream-merge-friendly`：预设与选中判断放在 fork 自有文件 `quick-range-presets.ts`，按钮组件放在 `quick-range-selector.tsx`；上游 `models-filter-dialog.tsx` 只保留薄接入点。
 
-对应提交：当前工作区未提交
+对应提交：`090088794`
 
 主要文件：`web/src/features/dashboard/lib/quick-range-presets.ts`、`web/src/features/dashboard/components/models/quick-range-selector.tsx`、`web/src/features/dashboard/components/models/models-filter-dialog.tsx`
 
@@ -136,7 +136,7 @@
 - `usage-logs/common` 的 `TokenCacheRate` 同步限制最大 100%，并新增回归测试：`cacheReadTokens=1500 / promptTokens=1000` 时显示 `100.0%`。
 - 遵循 `upstream-merge-friendly`：新增 fork 自有文件 `cache-hit-rate.tsx`，上游 `log-stat-cards.tsx` 只做局部接入。
 
-对应提交：当前工作区未提交
+对应提交：`34155662b`
 
 主要文件：`web/src/features/dashboard/components/models/cache-hit-rate.tsx`、`web/src/features/dashboard/components/models/log-stat-cards.tsx`、`web/src/features/usage-logs/components/token-cache-rate.tsx`
 
@@ -153,7 +153,7 @@
 - 遵循 `upstream-merge-friendly`：后端新增 fork 自有 model/controller 文件，路由单行接入；前端新增 `components/cache/` 自有目录，上游 dashboard 文件仅保留最小 section 注册、懒加载与筛选器接入。
 - 回归测试使用 SQLite 内存库验证查询、筛选、命中率截断与渠道聚合；前端验证聚合、折叠展开与已删除渠道兜底。
 
-对应提交：当前工作区未提交
+对应提交：`ff67be58e`、`72201fa6f`
 
 主要文件：`model/channel_model_cache_stats.go`、`controller/cache_analytics.go`、`web/src/features/dashboard/components/cache/`、`web/src/features/dashboard/index.tsx`、`web/src/features/dashboard/section-registry.tsx`
 
@@ -169,12 +169,67 @@
 - 缓存统计解析兼容可选 userID 段；新增后端 userID 隔离/缓存统计测试与前端开关回归测试。
 - 遵循 `upstream-merge-friendly`：新增用户范围测试放在独立测试文件，上游文件只保留必要局部接入，不修改已有开关的无关属性。
 
-对应提交：当前工作区未提交
+对应提交：`759d93fc1`
 
 主要文件：`setting/operation_setting/channel_affinity_setting.go`、`service/channel_affinity.go`、`service/channel_affinity_user_scope_test.go`、`web/src/features/system-settings/general/channel-affinity/`、`web/src/i18n/locales/`
 
+## 11. Profile 空右列修复
+
+目标：`/profile` 在签到和侧边栏模块都不可见时，不再保留空白右列。
+
+需求与约束：
+
+- 仅在签到启用或侧边栏模块可见时启用双列网格并渲染右列；否则单列铺满。
+- 遵循 `upstream-merge-friendly`：仅对上游 `web/src/features/profile/index.tsx` 做局部条件渲染，新增 fork 自有测试 `web/src/features/profile/__tests__/layout.test.tsx`。
+
+对应提交：`c7d3644c1`
+
+主要文件：`web/src/features/profile/index.tsx`、`web/src/features/profile/__tests__/layout.test.tsx`
+
+## 12. 用量明细列颜色对齐
+
+目标：Dashboard 用量明细表在不同主题（尤其 Anthropic preset）下，固定列/活动列颜色与卡片背景保持一致。
+
+需求与约束：
+
+- 用量明细区域通过 scoped CSS 变量让 pinned 列和表头使用 `--card` 背景。
+- 移除当前指标列 `bg-primary/5` 的强调底色，避免主题主色形成色条。
+
+对应提交：`809a2b928`
+
+主要文件：`web/src/features/dashboard/components/ui/usage-breakdown.tsx`
+
+## 13. 缓存分析新样式与表格列稳定
+
+目标：缓存分析顶部统计卡片同步上游新统计卡片样式；展开渠道明细时列宽不跳动。
+
+需求与约束：
+
+- 顶部 4 个统计卡片改为独立圆角卡片 + 圆形 `IconBadge` + 间距网格，移动端 2 列、宽屏 4 列，保持 loading 骨架。
+- 缓存明细表改为 `table-fixed`，首列固定 `32%` 并设置最小表宽，渠道名/模型名允许收缩截断，避免展开后列位移。
+- 遵循 `upstream-merge-friendly`：改动集中在 fork 自有 `components/cache/` 目录。
+
+对应提交：当前工作区未提交
+
+主要文件：`web/src/features/dashboard/components/cache/channel-cache-analytics.tsx`、`web/src/features/dashboard/components/cache/__tests__/channel-cache-analytics.test.tsx`
+
+## 14. 模型调用分析性能健康位置调整
+
+目标：管理员“性能健康”状态栏从页面底部移到统计卡片和图表之间。
+
+需求与约束：
+
+- `ModelCharts` 增加可选 `status` 插槽，渲染在 `LogStatCards` 与图表之间；loading/error 状态同样保留。
+- `dashboard/index.tsx` 将懒加载 `PerformanceOverview` 通过 `status` 传入，不再在 `ModelCharts` 下方单独渲染。
+- 遵循 `upstream-merge-friendly`：上游文件只增加一个插槽参数和最小调用点调整。
+
+对应提交：当前工作区未提交
+
+主要文件：`web/src/features/dashboard/components/models/model-charts.tsx`、`web/src/features/dashboard/index.tsx`
+
 ## 当前基线
 
-- 当前分支基于 upstream/main `bd900c868`
-- 当前版本号：`v1.0.0-rc.53`（`common/constants.go`，提交 `2d1aacfea`）
-- 最近提交：`dddd74a82 docs: record log UI changes in fork changes`
+- 当前分支基于 upstream/main `ed47b314c`（合并提交 `018882dc2`）
+- 当前版本号：`v1.0.0`（`common/constants.go`，提交 `87181f99c`）
+- 最近提交：`809a2b928 fix(dashboard): align usage breakdown column colors`
+- 当前工作区另有未提交的缓存分析样式/列宽与性能健康位置调整

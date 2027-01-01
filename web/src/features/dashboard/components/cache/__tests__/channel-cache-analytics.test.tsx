@@ -114,6 +114,13 @@ describe('channel cache analytics', () => {
     renderComponent()
 
     const table = await screen.findByRole('table')
+    expect(screen.getByText('32.9%')).toBeVisible()
+    expect(screen.getByText('42.9%')).toBeVisible()
+    expect(
+      screen.getByText('Only consume logs with prompt_tokens > 0')
+    ).toBeVisible()
+    expect(screen.getByText('2 channels')).toBeVisible()
+    expect(screen.getAllByText('Requests').length).toBeGreaterThanOrEqual(2)
     expect(within(table).getByText('Main Channel')).toBeVisible()
     expect(within(table).getByText('Deleted channel #2')).toBeVisible()
     expect(within(table).getByText('43.3%')).toBeVisible()

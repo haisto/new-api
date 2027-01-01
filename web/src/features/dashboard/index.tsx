@@ -317,23 +317,21 @@ export function Dashboard() {
             )}
           </div>
           {activeSection === 'models' && (
-            <>
-              <FadeIn>
-                <Suspense fallback={<ModelChartsFallback />}>
-                  <LazyModelCharts
-                    filters={modelFilters}
-                    preferences={chartPreferences}
-                  />
-                </Suspense>
-              </FadeIn>
-              {isAdmin && (
-                <FadeIn delay={0.05}>
-                  <Suspense fallback={<PerformanceOverviewFallback />}>
-                    <LazyPerformanceOverview />
-                  </Suspense>
-                </FadeIn>
-              )}
-            </>
+            <FadeIn>
+              <Suspense fallback={<ModelChartsFallback />}>
+                <LazyModelCharts
+                  filters={modelFilters}
+                  preferences={chartPreferences}
+                  status={
+                    isAdmin ? (
+                      <Suspense fallback={<PerformanceOverviewFallback />}>
+                        <LazyPerformanceOverview />
+                      </Suspense>
+                    ) : undefined
+                  }
+                />
+              </Suspense>
+            </FadeIn>
           )}
           {activeSection === 'cache' && (
             <FadeIn>

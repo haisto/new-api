@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/empty-state'
@@ -52,6 +52,7 @@ import { LogStatCards } from './log-stat-cards'
 export function ModelCharts(props: {
   filters: DashboardFilters
   preferences: DashboardChartPreferences
+  status?: ReactNode
 }) {
   const { t, i18n } = useTranslation()
   const labelColor = useThemeColor('--foreground')
@@ -98,19 +99,25 @@ export function ModelCharts(props: {
 
   if (query.isLoading) {
     return (
-      <Skeleton
-        aria-busy
-        className='h-96 w-full rounded-[min(1.5rem,var(--radius)*2.5)]'
-      />
+      <div className='space-y-3'>
+        {props.status}
+        <Skeleton
+          aria-busy
+          className='h-96 w-full rounded-[min(1.5rem,var(--radius)*2.5)]'
+        />
+      </div>
     )
   }
   if (query.isError) {
     return (
-      <ErrorState
-        title={t('Failed to query statistics')}
-        description={query.error.message}
-        onRetry={() => void query.refetch()}
-      />
+      <div className='space-y-3'>
+        {props.status}
+        <ErrorState
+          title={t('Failed to query statistics')}
+          description={query.error.message}
+          onRetry={() => void query.refetch()}
+        />
+      </div>
     )
   }
   const scope = admin ? username || t('All users') : t('Personal')
@@ -155,6 +162,7 @@ export function ModelCharts(props: {
         metric={metric}
         onMetricChange={setMetric}
       />
+      {props.status}
       {chart}
       {charts.rows.length > 0 && (
         <UsageBreakdown

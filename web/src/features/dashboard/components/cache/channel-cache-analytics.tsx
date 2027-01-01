@@ -213,41 +213,38 @@ export function ChannelCacheAnalytics(props: ChannelCacheAnalyticsProps) {
 
   return (
     <div className='space-y-3 sm:space-y-4'>
-      <div className='overflow-hidden rounded-lg border'>
-        <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-4'>
-          {summaryItems.map((item, index) => {
+      <div className='@container'>
+        <div className='grid grid-cols-2 gap-2 @3xl:grid-cols-4'>
+          {summaryItems.map((item) => {
             const Icon = item.icon
             return (
               <div
                 key={item.key}
-                className={cn(
-                  'min-w-0 px-2.5 py-1.5 sm:px-3 sm:py-4 xl:px-4',
-                  index === summaryItems.length - 1 &&
-                    summaryItems.length % 2 !== 0 &&
-                    'col-span-2 sm:col-span-1'
-                )}
+                className='bg-card text-foreground border-border flex min-w-0 flex-col items-start justify-start gap-1 rounded-[min(1.25rem,var(--radius)*2.25)] border px-3 py-2.5 text-left whitespace-normal @3xl:py-3 @6xl:px-4'
               >
-                <div className='flex min-w-0 items-center gap-1.5 sm:gap-2'>
-                  <IconBadge tone={item.tone} size='stat'>
-                    <Icon />
+                <span className='text-muted-foreground flex items-center gap-1.5 text-xs leading-4 font-medium tracking-wide @5xl:gap-2 @5xl:tracking-wider'>
+                  <IconBadge
+                    tone={item.tone}
+                    size='stat'
+                    className='rounded-full'
+                  >
+                    <Icon aria-hidden />
                   </IconBadge>
-                  <div className='text-muted-foreground truncate text-[11px] leading-4 font-medium tracking-wide uppercase sm:text-xs sm:tracking-wider'>
-                    {item.title}
-                  </div>
-                </div>
+                  {item.title}
+                </span>
                 {isLoading ? (
-                  <div className='mt-1 flex flex-col gap-1 sm:mt-2 sm:gap-1.5'>
-                    <Skeleton className='h-5 w-16 sm:h-7 sm:w-20' />
-                    <Skeleton className='hidden h-3.5 w-28 md:block' />
-                  </div>
+                  <>
+                    <Skeleton className='h-5 w-16 @lg:h-7 @lg:w-24' />
+                    <Skeleton className='h-3 w-24' />
+                  </>
                 ) : (
                   <>
-                    <div className='text-foreground mt-1 max-w-full truncate font-mono text-base leading-tight font-bold tracking-tight tabular-nums sm:mt-2 sm:text-2xl sm:leading-normal'>
+                    <span className='text-foreground max-w-full truncate font-mono text-lg leading-tight font-bold tracking-tight tabular-nums @lg:text-xl @5xl:text-2xl @5xl:leading-normal'>
                       {item.value}
-                    </div>
-                    <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
+                    </span>
+                    <span className='text-muted-foreground/85 text-xs font-normal break-words tabular-nums'>
                       {item.desc}
-                    </div>
+                    </span>
                   </>
                 )}
               </div>
@@ -393,10 +390,12 @@ export function ChannelCacheAnalytics(props: ChannelCacheAnalyticsProps) {
           </div>
         )}
         {!isLoading && groups.length > 0 && (
-          <Table>
+          <Table className='min-w-[960px] table-fixed'>
             <TableHeader>
               <TableRow>
-                <TableHead>{t('Channel / Upstream model')}</TableHead>
+                <TableHead className='w-[32%]'>
+                  {t('Channel / Upstream model')}
+                </TableHead>
                 <TableHead className='text-right'>
                   {t('Token hit rate')}
                 </TableHead>
@@ -453,7 +452,7 @@ function ChannelRows(props: {
             type='button'
             aria-expanded={!collapsed}
             onClick={onToggle}
-            className='focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-md text-left focus-visible:ring-2 focus-visible:outline-none'
+            className='focus-visible:ring-ring inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md text-left focus-visible:ring-2 focus-visible:outline-none'
           >
             <ChevronRight
               className={cn(
@@ -461,13 +460,15 @@ function ChannelRows(props: {
                 !collapsed && 'rotate-90'
               )}
             />
-            <span className='font-medium'>{resolveChannelLabel(group, t)}</span>
+            <span className='min-w-0 truncate font-medium'>
+              {resolveChannelLabel(group, t)}
+            </span>
             {group.channelId > 0 ? (
-              <span className='text-muted-foreground font-mono text-xs font-normal'>
+              <span className='text-muted-foreground shrink-0 font-mono text-xs font-normal'>
                 #{group.channelId}
               </span>
             ) : null}
-            <span className='text-muted-foreground text-xs font-normal'>
+            <span className='text-muted-foreground shrink-0 text-xs font-normal'>
               {t('{{count}} models', { count: group.models.length })}
             </span>
           </button>
@@ -506,11 +507,11 @@ function ChannelRows(props: {
         group.models.map((model) => (
           <TableRow key={`${group.channelId}-${model.upstream_model}`}>
             <TableCell>
-              <div className='flex items-center gap-2 pl-5 sm:pl-6'>
-                <span className='text-muted-foreground font-mono text-xs'>
+              <div className='flex min-w-0 items-center gap-2 pl-5 sm:pl-6'>
+                <span className='text-muted-foreground shrink-0 font-mono text-xs'>
                   └
                 </span>
-                <span className='bg-muted/50 inline-flex max-w-[15rem] items-center truncate rounded-full px-2 py-0.5 font-mono text-[11px]'>
+                <span className='bg-muted/50 inline-flex max-w-[15rem] min-w-0 items-center truncate rounded-full px-2 py-0.5 font-mono text-[11px]'>
                   {model.upstream_model || '-'}
                 </span>
               </div>
