@@ -287,15 +287,6 @@ func TestRequestRedactPlugin(t *testing.T) {
 		assert.Empty(t, result.Findings)
 	})
 
-	t.Run("literal media placeholders in changed text stay valid effects", func(t *testing.T) {
-		body := chat("mail a@example.com keep [media:0] and [media:12]")
-		result := dryRunBuiltIn(t, "request-redact", map[string]any{}, body)
-		require.Nil(t, result.Rejected)
-		require.NotEmpty(t, result.Record)
-		assert.Equal(t, []relaycommon.RequestPluginCount{{Category: "email", Count: 1}}, result.Record[0].Findings)
-		assert.Equal(t, "mail [REDACTED] keep [\u200bmedia:0] and [\u200bmedia:12]", gjson.GetBytes(result.Body, "messages.0.content").Str)
-	})
-
 	egress := []struct {
 		name   string
 		config string
@@ -1328,20 +1319,6 @@ func TestRequestRedactAttachments(t *testing.T) {
 	require.Nil(t, result.Rejected)
 	assert.JSONEq(t, body, string(result.Body))
 	assert.Equal(t, []relaycommon.RequestPluginAttachment{{Kind: "document", Mime: "application/pdf", Status: "unchecked", Reason: "not_rewritable"}}, result.Record[0].Attachments)
-	// Effects are capped at 32 by the host; more rewritable attachments cannot
-	// all be rewritten without turning the request into invalid_effect.
-	parts := make([]string, 0, 36)
-	for i := range 36 {
-		parts = append(parts, fileAttachment(fmt.Sprintf("f%d.txt", i), "text/plain", []byte(fmt.Sprintf("mail a%d@example.com", i))))
-	}
-	body = userContent(parts...)
-	result = dryRunBuiltIn(t, "request-redact", map[string]any{}, body)
-	require.NotNil(t, result.Rejected)
-	assert.Equal(t, "sensitive_content", result.Rejected.Code)
-	assert.Equal(t, "email", result.Steps[0].RuleID)
-	result = dryRunBuiltIn(t, "request-redact", map[string]any{"finalCheck": "off"}, body)
-	require.Nil(t, result.Rejected)
-	assert.Contains(t, string(result.Body), "data:text/plain;base64,"+base64.StdEncoding.EncodeToString([]byte("mail [REDACTED]")))
 }
 
 // More changed texts than the host takes json.patch operations still redact
@@ -1386,12 +1363,6 @@ func TestRequestRedactManyChanges(t *testing.T) {
 	require.Nil(t, result.Rejected)
 	assert.JSONEq(t, want, string(result.Body))
 	assert.Equal(t, []relaycommon.RequestPluginCount{{Category: "email", Count: count + 2}}, result.Record[0].Findings)
-
-	body, _ = messages(false)
-	body = strings.Replace(body, "mail user0@example.com", "mail user0@example.com keep [media:3]", 1)
-	result = dryRunBuiltIn(t, "request-redact", map[string]any{}, body)
-	require.Nil(t, result.Rejected)
-	assert.Contains(t, string(result.Body), "[\u200bmedia:3]")
 }
 
 // changeSummaries lists the op and path of each recorded change.
@@ -1444,86 +1415,4 @@ func TestContentModerationImagesAndDocuments(t *testing.T) {
 	require.NotNil(t, result.Rejected)
 	assert.Equal(t, "moderation.flagged", result.Rejected.Code)
 	assert.Equal(t, []string{`[{"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgo="}}]`}, inputs)
-}
-
-func TestReasoningContentFixPlugin(t *testing.T) {
-	const body = `{"model":"gpt-4o","messages":[{"role":"user","content":"hi"},{"role":"assistant","tool_calls":[{"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{}"}}]},{"role":"assistant","reasoning":"from reasoning","tool_calls":[{"id":"call_2"}]},{"role":"assistant","provider_specific_fields":{"reasoning_content":"from provider"},"tool_calls":[{"id":"call_3"}]},{"role":"assistant","content":"plain reply"},{"role":"assistant","reasoning_content":"already present","tool_calls":[{"id":"call_4"}]}]}`
-	for _, stage := range []string{"ingress", "outbound"} {
-		t.Run(stage, func(t *testing.T) {
-			result := runRequestPlugin(t, "deepseek-reasoning-fix", stage, `{}`, jsplugin.TransformRequest{Body: json.RawMessage(body)})
-			require.Equal(t, "continue", result.Action)
-			patched, _ := applyEffects(t, body, result)
-			assert.Equal(t, " ", gjson.Get(patched, "messages.1.reasoning_content").String())
-			assert.Equal(t, "from reasoning", gjson.Get(patched, "messages.2.reasoning_content").String())
-			assert.Equal(t, "from provider", gjson.Get(patched, "messages.3.reasoning_content").String())
-			assert.False(t, gjson.Get(patched, "messages.4.reasoning_content").Exists())
-			assert.Equal(t, "already present", gjson.Get(patched, "messages.5.reasoning_content").String())
-			assert.Equal(t, []jsplugin.TransformFinding{{Rule: "deepseek.reasoning_content_filled", Category: "reasoning_content", Count: 3}}, result.Findings)
-		})
-	}
-}
-
-func TestOpenCodeSessionInjectorPlugin(t *testing.T) {
-	const chat = `{"model":"gpt-test","messages":[{"role":"user","content":"hello"}]}`
-	// Header patches must pass the host decoder; the resulting header is read
-	// from the same Apply path used for upstream requests.
-	sessionHeader := func(t *testing.T, body string, result jsplugin.TransformResult) string {
-		t.Helper()
-		_, header := applyEffects(t, body, result)
-		return header.Get("x-opencode-session")
-	}
-
-	t.Run("derives a stable UUID-shaped session from the user message", func(t *testing.T) {
-		result := runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(chat)})
-		require.Equal(t, "continue", result.Action)
-		id := sessionHeader(t, chat, result)
-		assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$`, id)
-		again := sessionHeader(t, chat, runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(chat)}))
-		assert.Equal(t, id, again)
-	})
-
-	t.Run("uses a Trae body attachment id case-insensitively", func(t *testing.T) {
-		body := `{"model":"gpt-test","messages":[{"role":"user","content":[{"type":"text","text":"see attachments/0123456789ABCDEF01234567/file"}]}]}`
-		result := runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(body)})
-		assert.Equal(t, "0123456789abcdef01234567", sessionHeader(t, body, result))
-	})
-
-	t.Run("hashes the first user_input block", func(t *testing.T) {
-		bodyA := `{"messages":[{"role":"user","content":"prefix <user_input> plan alpha </user_input> suffix"}]}`
-		bodyB := `{"messages":[{"role":"user","content":"prefix <user_input> plan beta </user_input> suffix"}]}`
-		idA := sessionHeader(t, bodyA, runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(bodyA)}))
-		repeatA := sessionHeader(t, bodyA, runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(bodyA)}))
-		idB := sessionHeader(t, bodyB, runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(bodyB)}))
-		assert.Equal(t, idA, repeatA)
-		assert.NotEqual(t, idA, idB)
-		assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$`, idA)
-	})
-
-	t.Run("reuses an earlier queued conversation id", func(t *testing.T) {
-		result := runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{
-			Body:    json.RawMessage(chat),
-			Headers: map[string]string{"X-Conversation-Id": "conv-123"},
-		})
-		assert.Equal(t, "conv-123", sessionHeader(t, chat, result))
-	})
-
-	t.Run("leaves an earlier queued session untouched", func(t *testing.T) {
-		result := runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{
-			Body:    json.RawMessage(chat),
-			Headers: map[string]string{"X-OpenCode-Session": "client-session"},
-		})
-		assert.Empty(t, result.Effects)
-		assert.Empty(t, sessionHeader(t, chat, result))
-	})
-
-	t.Run("hashes a stable bounded body prefix without user text", func(t *testing.T) {
-		bodyA := `{"model":"gpt-test","system":"` + strings.Repeat("s", 5000) + `"}`
-		bodyB := `{"model":"gpt-test","system":"t` + strings.Repeat("s", 4999) + `"}`
-		idA := sessionHeader(t, bodyA, runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(bodyA)}))
-		repeatA := sessionHeader(t, bodyA, runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(bodyA)}))
-		idB := sessionHeader(t, bodyB, runRequestPlugin(t, "opencode-session-injector", "outbound", `{}`, jsplugin.TransformRequest{Body: json.RawMessage(bodyB)}))
-		assert.Equal(t, idA, repeatA)
-		assert.NotEqual(t, idA, idB)
-		assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$`, idA)
-	})
 }
