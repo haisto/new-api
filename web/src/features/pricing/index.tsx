@@ -41,6 +41,7 @@ export function Pricing() {
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
   )
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   const {
     models,
@@ -86,6 +87,7 @@ export function Pricing() {
 
   const handleModelClick = useCallback((modelName: string) => {
     setSelectedModelName(modelName)
+    setDetailsOpen(true)
   }, [])
 
   const selectedModel = useMemo(
@@ -261,28 +263,27 @@ export function Pricing() {
             </main>
           </div>
 
-          {selectedModel && (
-            <ModelDetailsDrawer
-              open={Boolean(selectedModel)}
-              onOpenChange={(open) => {
-                if (!open) setSelectedModelName(null)
-              }}
-              model={selectedModel}
-              groupRatio={groupRatio || {}}
-              usableGroup={usableGroup || {}}
-              endpointMap={
-                (endpointMap as Record<
-                  string,
-                  { path?: string; method?: string }
-                >) || {}
-              }
-              autoGroups={autoGroups || []}
-              priceRate={priceRate ?? 1}
-              usdExchangeRate={usdExchangeRate ?? 1}
-              tokenUnit={tokenUnit}
-              showRechargePrice={showRechargePrice}
-            />
-          )}
+          <ModelDetailsDrawer
+            open={detailsOpen}
+            onOpenChange={setDetailsOpen}
+            onOpenChangeComplete={(open) => {
+              if (!open) setSelectedModelName(null)
+            }}
+            model={selectedModel}
+            groupRatio={groupRatio || {}}
+            usableGroup={usableGroup || {}}
+            endpointMap={
+              (endpointMap as Record<
+                string,
+                { path?: string; method?: string }
+              >) || {}
+            }
+            autoGroups={autoGroups || []}
+            priceRate={priceRate ?? 1}
+            usdExchangeRate={usdExchangeRate ?? 1}
+            tokenUnit={tokenUnit}
+            showRechargePrice={showRechargePrice}
+          />
         </PageTransition>
       </div>
     </PublicLayout>

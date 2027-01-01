@@ -1618,30 +1618,44 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
 // Drawer & page wrappers
 // ----------------------------------------------------------------------------
 
-export interface ModelDetailsDrawerProps extends ModelDetailsContentProps {
+export interface ModelDetailsDrawerProps extends Omit<
+  ModelDetailsContentProps,
+  'model'
+> {
+  model: PricingModel | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  onOpenChangeComplete?: (open: boolean) => void
 }
 
 export function ModelDetailsDrawer(props: ModelDetailsDrawerProps) {
   const { t } = useTranslation()
-  const { open, onOpenChange, ...contentProps } = props
+  const { open, onOpenChange, onOpenChangeComplete, model, ...contentProps } =
+    props
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
       <SheetContent
         side='right'
         className={sideDrawerContentClassName(
           'sm:max-w-2xl lg:max-w-3xl xl:max-w-4xl 2xl:max-w-5xl'
         )}
       >
-        <SheetHeader className='sr-only'>
-          <SheetTitle>{props.model.model_name}</SheetTitle>
-          <SheetDescription>{t('Model details')}</SheetDescription>
-        </SheetHeader>
-        <div className='flex-1 overflow-y-auto px-4 pt-11 pb-5 sm:px-6 sm:pt-12 sm:pb-6'>
-          <ModelDetailsContent {...contentProps} />
-        </div>
+        {model && (
+          <>
+            <SheetHeader className='sr-only'>
+              <SheetTitle>{model.model_name}</SheetTitle>
+              <SheetDescription>{t('Model details')}</SheetDescription>
+            </SheetHeader>
+            <div className='flex-1 overflow-y-auto px-4 pt-11 pb-5 sm:px-6 sm:pt-12 sm:pb-6'>
+              <ModelDetailsContent model={model} {...contentProps} />
+            </div>
+          </>
+        )}
       </SheetContent>
     </Sheet>
   )
