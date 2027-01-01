@@ -287,6 +287,15 @@ func TestRequestRedactPlugin(t *testing.T) {
 		assert.Empty(t, result.Findings)
 	})
 
+	t.Run("literal media placeholders in changed text stay valid effects", func(t *testing.T) {
+		body := chat("mail a@example.com keep [media:0] and [media:12]")
+		result := dryRunBuiltIn(t, "request-redact", map[string]any{}, body)
+		require.Nil(t, result.Rejected)
+		require.NotEmpty(t, result.Record)
+		assert.Equal(t, []relaycommon.RequestPluginCount{{Category: "email", Count: 1}}, result.Record[0].Findings)
+		assert.Equal(t, "mail [REDACTED] keep [\u200bmedia:0] and [\u200bmedia:12]", gjson.GetBytes(result.Body, "messages.0.content").Str)
+	})
+
 	egress := []struct {
 		name   string
 		config string
@@ -1319,6 +1328,20 @@ func TestRequestRedactAttachments(t *testing.T) {
 	require.Nil(t, result.Rejected)
 	assert.JSONEq(t, body, string(result.Body))
 	assert.Equal(t, []relaycommon.RequestPluginAttachment{{Kind: "document", Mime: "application/pdf", Status: "unchecked", Reason: "not_rewritable"}}, result.Record[0].Attachments)
+	// Effects are capped at 32 by the host; more rewritable attachments cannot
+	// all be rewritten without turning the request into invalid_effect.
+	parts := make([]string, 0, 36)
+	for i := range 36 {
+		parts = append(parts, fileAttachment(fmt.Sprintf("f%d.txt", i), "text/plain", []byte(fmt.Sprintf("mail a%d@example.com", i))))
+	}
+	body = userContent(parts...)
+	result = dryRunBuiltIn(t, "request-redact", map[string]any{}, body)
+	require.NotNil(t, result.Rejected)
+	assert.Equal(t, "sensitive_content", result.Rejected.Code)
+	assert.Equal(t, "email", result.Steps[0].RuleID)
+	result = dryRunBuiltIn(t, "request-redact", map[string]any{"finalCheck": "off"}, body)
+	require.Nil(t, result.Rejected)
+	assert.Contains(t, string(result.Body), "data:text/plain;base64,"+base64.StdEncoding.EncodeToString([]byte("mail [REDACTED]")))
 }
 
 // More changed texts than the host takes json.patch operations still redact
@@ -1363,6 +1386,12 @@ func TestRequestRedactManyChanges(t *testing.T) {
 	require.Nil(t, result.Rejected)
 	assert.JSONEq(t, want, string(result.Body))
 	assert.Equal(t, []relaycommon.RequestPluginCount{{Category: "email", Count: count + 2}}, result.Record[0].Findings)
+
+	body, _ = messages(false)
+	body = strings.Replace(body, "mail user0@example.com", "mail user0@example.com keep [media:3]", 1)
+	result = dryRunBuiltIn(t, "request-redact", map[string]any{}, body)
+	require.Nil(t, result.Rejected)
+	assert.Contains(t, string(result.Body), "[\u200bmedia:3]")
 }
 
 // changeSummaries lists the op and path of each recorded change.
